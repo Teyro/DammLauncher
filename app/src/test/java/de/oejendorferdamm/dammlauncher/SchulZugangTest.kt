@@ -7,7 +7,7 @@ import org.junit.Test
 
 class SchulZugangTest {
     private fun json(klasse: String) = """{"klasse":"$klasse","nextcloud":{"server":"https://cloud.example","benutzer":"tafel",
-        "haeuser":[{"jahrgaenge":[4],"passwort":"p4"},{"jahrgaenge":[1,2],"passwort":"p12"},{"jahrgaenge":[0],"passwort":"p0"}]}}"""
+        "haeuser":[{"jahrgaenge":[4],"passwort":"p4"},{"name":"Haus 2","jahrgaenge":[1,2],"passwort":"p12"},{"jahrgaenge":[0],"passwort":"p0"}]}}"""
 
     @Test
     fun hausNachJahrgangUndOrdner() {
@@ -20,5 +20,14 @@ class SchulZugangTest {
         assertEquals("DammLauncher/Vorschule", SchulZugang.jahrgangOrdner(v.klasse))
         assertNull(SchulZugang.aus(json("3a"))) // kein Haus für Jahrgang 3
         assertNull(SchulZugang.aus("kaputt"))
+    }
+
+    @Test
+    fun statistikOrdnerJeHaus() {
+        val z = SchulZugang.aus(json("2B"))!!
+        assertEquals("Haus 2", z.haus)
+        assertEquals("Statistik/Haus 2/Board 2b", de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.schulOrdner(z, "Board 2b"))
+        // Haus ohne Namen: nach Jahrgang
+        assertEquals("Statistik/Jahrgang 4/B", de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.schulOrdner(SchulZugang.aus(json("4a"))!!, "B"))
     }
 }

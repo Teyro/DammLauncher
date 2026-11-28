@@ -6,6 +6,7 @@ package de.oejendorferdamm.dammlauncher.nutzung
 import android.content.Context
 import android.content.SharedPreferences
 import de.oejendorferdamm.dammlauncher.BuildConfig
+import de.oejendorferdamm.dammlauncher.abgleich.SchulZugang
 import de.oejendorferdamm.dammlauncher.abgleich.WebDav
 import de.oejendorferdamm.dammlauncher.konfig.Geraet
 import de.oejendorferdamm.dammlauncher.sicherheit.Tresor
@@ -27,6 +28,10 @@ object StatistikServer {
     var adresse: String
         get() = p.getString("adresse", "") ?: ""
         set(v) = p.edit().putString("adresse", v.trim().trimEnd('/')).apply()
+    /** Ohne eigenen Webserver: täglich in die Schul-Nextcloud (Zugang aus DammTable), Ordner Statistik/<Haus>/<Board> */
+    var schulNextcloud: Boolean
+        get() = p.getBoolean("schule", true)
+        set(v) = p.edit().putBoolean("schule", v).apply()
     var automatisch: Boolean
         get() = p.getBoolean("auto", false)
         set(v) = p.edit().putBoolean("auto", v).apply()
@@ -48,7 +53,14 @@ object StatistikServer {
 
     private fun heute() = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN).format(Date())
     /** Einmal am Tag (TagesJob), wenn eingeschaltet */
-    fun faellig() = automatisch && eingerichtet() && letzterTag != heute()
+    fun faellig(c: Context) = letzterTag != heute() && (automatisch && eingerichtet() || schulNextcloud && SchulZugang.lese(c) != null)
+
+    /** Ordner in der Schul-Nextcloud: Statistik/<Haus oder Jahrgang>/<Board> */
+    fun schulOrdner(z: SchulZugang.Zugang, board: String = boardOrdner()): String {
+        val haus = z.haus.ifBlank { SchulZugang.stufe(z.klasse)?.let(SchulZugang::jahrgangName) ?: "Ohne Haus" }.replace("/", "-")
+        return "$SCHUL_WURZEL/$haus/$board"
+    }
+    const val SCHUL_WURZEL = "Statistik"
 
     /** Ordnername des Boards auf dem Server */
     fun boardOrdner() = Geraet.name.ifBlank { Geraet.kennung }.replace(Regex("[^A-Za-z0-9ÄÖÜäöüß _-]+"), "_").trim().take(40).ifBlank { "Board" }
@@ -74,21 +86,27 @@ object StatistikServer {
         val jetzt = System.currentTimeMillis()
         val liste = Auswertung.tage(Nutzung.sitzungen(jetzt - (tage + 1) * 24 * 60 * 60_000L), jetzt, tage)
         val f = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN)
-        return JSONObject().put("board", Geraet.name).put("kennung", Geraet.kennung).put("version", BuildConfig.VERSION_NAME).put("erstellt", jetzt)
+        val schule = SchulZugang.lese(c)
+        return JSONObject().put("format", 2).put("board", Geraet.name).put("kennung", Geraet.kennung).put("version", BuildConfig.VERSION_NAME).put("erstellt", jetzt)
+            .put("haus", schule?.haus.orEmpty()).put("klasse", schule?.klasse ?: Geraet.klasse)
             .put("tage", JSONArray().apply {
                 for (t in liste) put(JSONObject().put("datum", f.format(Date(t.beginn))).put("anMinuten", t.anMs / 60_000).put("appMinuten", t.appMs / 60_000)
                     .put("erstesAn", t.erstesAn ?: JSONObject.NULL).put("letztesAus", t.letztesAus ?: JSONObject.NULL)
-                    .put("apps", JSONObject().apply { t.apps.groupBy { it.paket }.forEach { (pk, s) -> put(appName(c, pk), s.sumOf { it.dauer } / 60_000) } }))
+                    .put("apps", JSONObject().apply { t.apps.groupBy { it.paket }.forEach { (pk, s) -> put(appName(c, pk), s.sumOf { it.dauer } / 60_000) } })
+                    // je App: Paket, Name, Minuten und wie oft geöffnet – fürs Dashboard (meistgenutzte Apps, Häufigkeit)
+                    .put("appListe", JSONArray().apply { t.apps.groupBy { it.paket }.forEach { (pk, s) -> put(JSONObject().put("paket", pk).put("name", appName(c, pk)).put("minuten", s.sumOf { it.dauer } / 60_000).put("starts", s.size)) } }))
             })
     }
 
     /** Alles hochladen; gibt eine Meldung zurück (wirft nie) */
     fun hochladen(c: Context, tage: Int = 14): String {
         init(c)
-        val z = zugang() ?: return "Kein Zugang eingetragen.".also { meldung = it }
+        val z = zugang()
+        val schule = if (z == null || !eingerichtet()) SchulZugang.lese(c)?.takeIf { schulNextcloud } else null
+        if ((z == null || !eingerichtet()) && schule == null) return "Kein Webserver eingetragen und keine Schul-Nextcloud (DammTable).".also { meldung = it }
         return try {
-            val dav = WebDav(adresse, z.first, z.second)
-            val ordner = boardOrdner()
+            val dav = if (schule != null) WebDav(schule.dav, schule.benutzer, schule.passwort) else WebDav(adresse, z!!.first, z.second)
+            val ordner = if (schule != null) schulOrdner(schule) else boardOrdner()
             dav.ordner(ordner)
             dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
             dav.putAtomar("$ordner/nutzung.csv", csv(c, tage).toByteArray(Charsets.UTF_8), "text/csv")

@@ -12,7 +12,8 @@ import org.json.JSONObject
  * DammLauncher/Alle, DammLauncher/Vorschule, DammLauncher/Jahrgang 1 … 4, DammLauncher/Klasse 2b.
  */
 object SchulZugang {
-    data class Zugang(val dav: String, val benutzer: String, val passwort: String, val klasse: String)
+    /** [haus] = Name des Hauses („Haus 2“), dessen Zugang zur Klasse passt */
+    data class Zugang(val dav: String, val benutzer: String, val passwort: String, val klasse: String, val haus: String = "")
 
     const val WURZEL = "DammLauncher"
     const val ALLE = "$WURZEL/Alle"
@@ -42,13 +43,14 @@ object SchulZugang {
         val klasse = o.optString("klasse").trim().lowercase()
         val stufe = stufe(klasse)
         val haeuser = nc?.optJSONArray("haeuser")
-        val passwort = (0 until (haeuser?.length() ?: 0)).map { haeuser!!.getJSONObject(it) }.firstOrNull { h ->
+        val haus = (0 until (haeuser?.length() ?: 0)).map { haeuser!!.getJSONObject(it) }.firstOrNull { h ->
             val j = h.optJSONArray("jahrgaenge"); stufe != null && (0 until (j?.length() ?: 0)).any { j!!.optInt(it, -1) == stufe }
-        }?.optString("passwort").orEmpty()
+        }
+        val passwort = haus?.optString("passwort").orEmpty()
         val server = nc?.optString("server").orEmpty()
         val benutzer = nc?.optString("benutzer").orEmpty()
         if (server.isBlank() || benutzer.isBlank() || passwort.isBlank() || klasse.isBlank()) null
-        else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse)
+        else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse, haus?.optString("name").orEmpty())
     } catch (_: Exception) { null }
 
     fun lese(context: Context): Zugang? = try {

@@ -11,14 +11,16 @@ import android.graphics.Typeface
 import android.view.View
 
 /**
- * Schräges Band über der Ecke oben links (unten rechts lag es über dem Stundenplan) („CTOUCH-Modus“): zeigt dezent, dass hier ein älteres Board
+ * Schräges rotes Band über der Ecke oben links („CTOUCH-Modus“), unterste Ebene über dem Hintergrund: zeigt dezent, dass hier ein älteres Board
  * mit der neuen Oberfläche läuft. Nimmt keine Berührungen an – darunter bleibt alles bedienbar.
  */
 @SuppressLint("ViewConstructor")
 class EckBand(context: Context, private val text: String = "CTOUCH-Modus") : View(context) {
-    private val flaeche = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB31F2124.toInt() }
+    // kräftiges, leicht durchscheinendes Rot mit weißer Schrift (wie ein Eckband „Neu“)
+    private val flaeche = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6D32F2F.toInt() }
+    private val kante = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40FFFFFF; strokeWidth = 2f }
     private val schrift = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFFFFF.toInt()
+        color = 0xFFFFFFFF.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         letterSpacing = 0.08f
@@ -41,6 +43,9 @@ class EckBand(context: Context, private val text: String = "CTOUCH-Modus") : Vie
         c.translate(abstand / 2f, abstand / 2f)
         c.rotate(-45f)
         c.drawRect(-abstand * 1.5f, -dicke / 2f, abstand * 1.5f, dicke / 2f, flaeche)
+        // feine helle Kanten oben und unten – wirkt wie ein Stoffband
+        c.drawLine(-abstand * 1.5f, -dicke / 2f + 4f, abstand * 1.5f, -dicke / 2f + 4f, kante)
+        c.drawLine(-abstand * 1.5f, dicke / 2f - 4f, abstand * 1.5f, dicke / 2f - 4f, kante)
         c.drawText(text, 0f, -(schrift.descent() + schrift.ascent()) / 2f, schrift)
         c.restore()
     }

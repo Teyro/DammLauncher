@@ -247,14 +247,16 @@ class UhrAnsicht(context: Context, transparent: Boolean = false, stil: UhrStil =
         }
     }
 
-    /** Eine Zifferngruppe beim Wechsel: alt gleitet nach unten und blendet aus, neu kommt von oben – nur innerhalb ihres Felds. */
+    /** Eine Zifferngruppe beim Wechsel: alt gleitet nach unten und blendet aus, neu kommt von oben – nur innerhalb ihres Felds (nie übers Datum). */
     private fun rollend(canvas: Canvas, alt: String, neu: String, x: Float, breite: Float, grundlinie: Float) {
         val fm = zeit.fontMetrics
         val weg = (fm.descent - fm.ascent) * 0.85f
         val p = rollen
         val deckkraft = zeit.alpha
         canvas.save()
-        canvas.clipRect(x - breite * 0.05f, grundlinie + fm.ascent, x + breite * 1.05f, grundlinie + fm.descent)
+        // unten an der Grundlinie abschneiden (Ziffern haben keine Unterlänge): die weggleitende Zahl und ihr Schatten
+        // verschwinden wie in einem Schlitz, statt über dem Datum darunter zu liegen
+        canvas.clipRect(x - breite * 0.05f, grundlinie + fm.ascent, x + breite * 1.05f, grundlinie + 2f.vp)
         zeit.alpha = ((1f - p) * deckkraft).toInt()
         canvas.drawText(alt, x + breite / 2f, grundlinie + p * weg, zeit)
         zeit.alpha = (p * deckkraft).toInt()

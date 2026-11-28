@@ -202,6 +202,9 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         widgets = WidgetVerwaltung(this)
 
         wurzel = FrameLayout(this)
+        // Band „CTOUCH-Modus“ direkt über dem Hintergrundbild – Kacheln, Uhr, Knöpfe und alles Weitere liegen darüber
+        eckBand = EckBand(this).apply { visibility = View.GONE }
+        wurzel.addView(eckBand, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         raster = RasterAnsicht(this, this)
         wurzel.addView(raster, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         alleApps = glasKnopf(this, "Alle Apps") { oeffneUebersicht() }.apply {
@@ -244,8 +247,6 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         ).apply { visibility = View.GONE }
         wurzel.addView(minimalAnsicht, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // über Raster und Minimalmodus, unter Einstellungen (30) und Meldungen (40)
-        eckBand = EckBand(this).apply { visibility = View.GONE; elevation = 25f.vp }
-        wurzel.addView(eckBand, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Kleiner Fisch unten links: Leise-Aquarium mit einem Tipp
         wurzel.addView(de.oejendorferdamm.dammlauncher.ui.FischKnopf(this) { aquariumStarten() }.apply { elevation = 26f.vp },
             FrameLayout.LayoutParams(44.vp, 44.vp, Gravity.BOTTOM or Gravity.START).apply { leftMargin = 14.vp; bottomMargin = 14.vp })

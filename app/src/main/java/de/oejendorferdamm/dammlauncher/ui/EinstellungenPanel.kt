@@ -672,6 +672,10 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
     private fun teilStatistikServer() {
         val sv = de.oejendorferdamm.dammlauncher.nutzung.StatistikServer
         sv.init(c)
+        if (de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.lese(c) != null) {
+            add(schalter(c, "Täglich in die Schul-Nextcloud (Ordner „Statistik“ je Haus und Board)", sv.schulNextcloud) { sv.schulNextcloud = it }, 8)
+            add(text(c, "Für die Schulleitung: welche Apps wie oft und wie lange laufen. Es werden nur Apps und Zeiten dieses Boards übertragen, keine Inhalte. Ein eigener Webserver unten geht vor.", 21, Farben.TEXT2), 18)
+        }
         add(text(c, "Auf einen Webserver (WebDAV, z. B. Nextcloud oder IServ): je Board ein Ordner mit dem Bericht (.odt), den Rohdaten (.csv) und einer Zusammenfassung (.json).", 21, Farben.TEXT2), 18)
         val adresse = eingabe(c, "https://cloud.schule.de/remote.php/dav/files/statistik/Boards", sv.adresse)
         val benutzer = eingabe(c, "Benutzername", sv.zugang()?.first ?: "")
