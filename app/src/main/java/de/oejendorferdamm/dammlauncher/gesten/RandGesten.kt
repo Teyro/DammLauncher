@@ -196,6 +196,7 @@ class RandGesten : Service() {
     private fun startbar(paket: String) = packageManager.getLaunchIntentForPackage(paket) != null
 
     private fun starte(paket: String) {
+        if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.blockiert(this, paket)) return
         try { packageManager.getLaunchIntentForPackage(paket)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); de.oejendorferdamm.dammlauncher.nutzung.Nutzung.appStart(paket) } } catch (_: Exception) {}
     }
 

@@ -63,6 +63,15 @@ auf dem Startbildschirm unten rechts.
   Live-Vorschau (Panel lässt sich zur Seite schieben). Einstellungen per langem Druck auf eine
   freie Fläche, optional mit **PIN**. Schalter „Startbildschirm gegen Verändern sperren“.
 - **Export/Import** der kompletten Einrichtung als ZIP-Datei.
+- **App-Sperren (ab 26.12)**: einzelne Apps zu festen Zeiten sperren, z. B. Spiele Mo–Fr 13:30–18:00
+  (Einstellungen → Verwaltung → App-Sperren). Gesperrte Apps öffnen sich weder vom Startbildschirm noch aus
+  „Alle Apps“ oder der Seitenleiste. Zentral: `DammLauncher/<Alle|Jahrgang n|Klasse 2b>/sperren.json` in der
+  Schul-Nextcloud, die Boards holen die neueste nach dem Start und stündlich (Hochladen im Boss-Modus).
+  Apps, die schon vor Beginn der Sperre offen waren, schließt der Launcher nicht.
+- **Nutzungsstatistik in die Schul-Nextcloud**: stündlich und nach dem Start nach `Statistik/<Haus>/<Board>`
+  (`nutzung.json`, `nutzung.csv`, täglich ein Bericht als .odt) – abschaltbar, Standard an.
+- **Einstellungen getrennt**: oben die Bereiche für den Unterricht, darunter die Gruppe „Verwaltung“
+  (Sicherheit/PIN, App-Sperren, Verteilung & Statistik, Wartung & Updates).
 - **Zentrale Verteilung über IServ (WebDAV), „Boss-Modus“** – siehe unten.
 - **Updates über GitHub** mit Update-Pflicht – siehe unten.
 - Keine Animationen (abschaltbar, Standard: aus), kein Tracking, keine Werbung, keine Datenbank.

@@ -454,6 +454,8 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         // Nutzungsstatistik in die Schul-Nextcloud: gleich nach dem Start, dann stündlich
         if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an && de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(this))
             netz.execute { de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext) }
+        // App-Sperren der Schule: gleich nach dem Start, dann stündlich
+        if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(this)) netz.execute { de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(applicationContext) }
         leistenSperren()
         if (k.elemente.any { it is Element.Widget && it.provider == Element.ABWESEND } && System.currentTimeMillis() - Geraet.abwesendGeladen > 5 * 60_000L) {
             Geraet.abwesendGeladen = System.currentTimeMillis() // auch bei Fehler nicht gleich wieder
@@ -2287,6 +2289,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
     override fun nachrichten() = nachrichtenEinstellen()
     override fun profileOeffnen() = profileVerwalten()
     override fun seitenleisteApp() = seitenleisteAppWaehlen()
+    override fun appSperren() = appSperrenEinstellen { panel?.aufbauen() }
     override fun hilfeAn() = de.oejendorferdamm.dammlauncher.gesten.SeitenleisteHilfe.an
     override fun hilfeErlauben() { if (!de.oejendorferdamm.dammlauncher.gesten.SeitenleisteHilfe.einstellungenOeffnen(this)) meldung("Dieses Board bietet die Bedienungshilfen-Einstellungen nicht an.") }
     override fun statusZugangEinstellen() = statusZugang()

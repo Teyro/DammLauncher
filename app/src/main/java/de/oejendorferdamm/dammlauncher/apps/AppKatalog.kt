@@ -93,7 +93,7 @@ object AppKatalog {
     fun finde(paket: String, aktivitaet: String): AppInfo? = nachKomponente[ComponentName(paket, aktivitaet)]
     fun istDa(paket: String, aktivitaet: String) = finde(paket, aktivitaet) != null
 
-    fun starte(app: ComponentName, quelle: android.graphics.Rect?): Boolean = try {
+    fun starte(app: ComponentName, quelle: android.graphics.Rect?): Boolean = if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.blockiert(kontext, app.packageName)) true else try {
         // Ohne Animationen startet die App sofort (kein Aufzoomen – spart auf älteren Boards spürbar Zeit)
         val optionen = if (de.oejendorferdamm.dammlauncher.ui.Leistung.animationen) null else android.app.ActivityOptions.makeCustomAnimation(kontext, 0, 0).toBundle()
         try {

@@ -57,6 +57,7 @@ class TagesJob : JobService() {
             // Nutzungsstatistik auf den eigenen Webserver (einmal am Tag, wenn eingerichtet)
             de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.init(context)
             if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an && de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(context)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(context)
+            if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(context)) de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(context)
         }
 
         @Synchronized

@@ -60,6 +60,7 @@ interface PanelAktionen {
     fun nachrichten()
     fun profileOeffnen()
     fun seitenleisteApp()
+    fun appSperren()
     fun hilfeAn(): Boolean
     fun hilfeErlauben()
     fun statusZugangEinstellen()
@@ -117,6 +118,8 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             // ab hier: Gruppe „Verwaltung“ – nur für die Einrichtung, nicht für den Unterricht
             Seite("Sicherheit", "🔒", 0xFFDC2626.toInt(), { k -> (if (k.pin == null) "ohne PIN" else "mit PIN") + (if (k.bearbeitenGesperrt) " · Startbildschirm gesperrt" else "") },
                 listOf(::teilSicherheit)),
+            Seite("App-Sperren", "🚫", 0xFF9333EA.toInt(), { _ -> de.oejendorferdamm.dammlauncher.sperre.AppSperren.let { s -> s.init(c); s.liste().regeln.size.let { n -> if (n == 0) "Keine App gesperrt" else "$n " + (if (n == 1) "App" else "Apps") + " zeitweise gesperrt" } } },
+                listOf(::teilAppSperren)),
             Seite("Verteilung & Statistik", "☁️", 0xFFEA580C.toInt(), { _ -> "Vorlagen für alle Boards, Nutzungsstatistik" + (if (a.bossAktiv()) " · Boss-Modus aktiv" else "") },
                 listOf(::teilZentraleVerteilungIServ, ::teilNutzung)),
             Seite("Wartung & Updates", "🔧", 0xFF4B5563.toInt(), { k -> "Updates, Uhrzeit, Aufräumen, Datei" + (if (k.startQuelle.id.isNotEmpty()) " · Startquelle " + k.startQuelle.name.ifBlank { "an" } else "") },
@@ -427,6 +430,33 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             (c as? android.app.Activity)?.recreate() // Schatten, Glas und Hintergrund neu aufbauen
         }
         add(text(c, "Android ${android.os.Build.VERSION.RELEASE}: Automatisch heißt ab Android 10 volle Darstellung, darunter sparsam – keine Animationen, schmale Schatten, kein Milchglas, Hintergrundbild in Bildschirmgröße. Gilt nur für dieses Board.", 21, Farben.TEXT2), 6)
+    }
+
+    /** Apps zu festen Zeiten sperren, zentral über die Schul-Nextcloud */
+    private fun teilAppSperren(k: Konfig) {
+        val s = de.oejendorferdamm.dammlauncher.sperre.AppSperren
+        s.init(c)
+        abschnitt("App-Sperren")
+        val regeln = s.liste().regeln
+        add(text(c, if (regeln.isEmpty()) "Keine App gesperrt." else regeln.joinToString("\n") { "🔒 ${it.name}: ${it.tageText()}, ${Zeitraum.uhrzeit(it.zeit.von)}–${Zeitraum.uhrzeit(it.zeit.bis)} Uhr" }, 24, Farben.TEXT))
+        knoepfe(knopf(c, "Gesperrte Apps bearbeiten …", haupt = true) { a.appSperren() })
+        val schule = de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.lese(c)
+        if (schule == null) {
+            add(text(c, "Zentral für alle Boards geht es über die Schul-Nextcloud – dafür muss DammTable auf diesem Board eingerichtet sein.", 21, Farben.TEXT2), 16)
+            return
+        }
+        add(text(c, "Zentral: Das Board holt nach dem Start und stündlich die neueste „sperren.json“ aus DammLauncher/Klasse ${schule.klasse}, dem Jahrgang oder „Alle“. " +
+            "Herkunft: " + s.herkunft.ifBlank { "dieses Board" } + (if (s.meldung.isNotEmpty()) "\n" + s.meldung else ""), 21, Farben.TEXT2), 16)
+        fun imHintergrund(was: () -> String) {
+            a.meldung("Einen Moment …")
+            Thread { val t = was(); android.os.Handler(android.os.Looper.getMainLooper()).post { a.meldung(t); aufbauen() } }.start()
+        }
+        knoepfe(knopf(c, "Jetzt abrufen") { imHintergrund { s.abrufen(c) } })
+        if (a.bossAktiv()) {
+            add(text(c, "Boss-Modus: diese Liste für andere Boards bereitstellen:", 22, Farben.TEXT2), 12)
+            val ziele = listOfNotNull(de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.ALLE, de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.jahrgangOrdner(schule.klasse), de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.klassenOrdner(schule.klasse))
+            knoepfe(*ziele.map { o -> knopf(c, "Hochladen: " + o.removePrefix(de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.WURZEL + "/")) { imHintergrund { s.hochladen(c, o) } } }.toTypedArray())
+        }
     }
 
     /** PIN und Sperre – gehört zur Verwaltung, nicht zur täglichen Bedienung */

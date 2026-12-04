@@ -442,6 +442,47 @@ def main():
         screenshot(bild)
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
+    # 26.12: App-Sperren – Kontakte ganztägig an allen Tagen sperren, dann Start über „Alle Apps“ versuchen
+    tippe("App-Sperren")
+    time.sleep(1.5)
+    if tippe("Gesperrte Apps bearbeiten …"):
+        time.sleep(1.5)
+        tippe("App sperren …")
+        time.sleep(2.5)
+        if tippe("Contacts", "Kontakte"):
+            time.sleep(2)
+            tippe("Tag Sa"); time.sleep(0.6)
+            tippe("Tag So"); time.sleep(0.6)
+            for feld, zeit in zip(eingaben()[-2:], ("0000", "2359")):
+                tap(*mitte(feld))
+                time.sleep(1.5)
+                adb("shell", "input", "keyevent", "123")  # ans Ende
+                adb("shell", "input", "keyevent", *["67"] * 6)
+                adb("shell", "input", "text", zeit)
+                time.sleep(0.6)
+            tastatur_zu()
+            screenshot("14s1_sperre_bearbeiten.png")
+            tippe("Sperren")
+            time.sleep(2)
+            screenshot("14s2_sperren_liste.png")
+        fertig()
+        time.sleep(1.5)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    fertig()  # Einstellungen zu
+    time.sleep(1.5)
+    tippe("Alle Apps")
+    time.sleep(2)
+    if tippe("Contacts", "Kontakte"):
+        time.sleep(0.8)
+        screenshot("14s3_gesperrt_hinweis.png")
+        time.sleep(2)
+        if PAKET not in adb("shell", "dumpsys", "window").stdout.split("mCurrentFocus", 1)[-1][:300]:
+            print("FEHLER: gesperrte App wurde trotzdem geöffnet", file=sys.stderr)
+            sys.exit(1)
+    home()
+    lang(w * 85 // 100, h * 70 // 100)
+    time.sleep(2)
     tippe("Wartung & Updates")
     time.sleep(1.5)
     screenshot("14t3_wartung_updates.png")

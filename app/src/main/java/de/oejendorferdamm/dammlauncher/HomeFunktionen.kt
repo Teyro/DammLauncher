@@ -737,6 +737,7 @@ internal fun HomeActivity.minimalQuelleAktivitaetWaehlen() {
 internal fun HomeActivity.starteApp(paket: String, name: String) {
     val i = packageManager.getLaunchIntentForPackage(paket)
     if (i == null) { meldung("$name ist auf diesem Board nicht installiert."); return }
+    if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.blockiert(this, paket)) return
     try { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); de.oejendorferdamm.dammlauncher.nutzung.Nutzung.appStart(paket) } catch (_: Exception) { meldung("$name lässt sich nicht starten.") }
 }
 
@@ -760,4 +761,72 @@ internal fun HomeActivity.quelleKnopf() {
         k.minimal.quelle != null -> starte(k.minimal.quelle, minimalAnsicht)
         else -> meldung("Dieses Board meldet Apps keine Eingänge. Einstellungen → Startbildschirm → Minimalmodus: eine App für den Quelle-Knopf wählen.", true)
     }
+}
+
+// ------------------------------------------------------------ App-Sperren
+
+/** Liste der gesperrten Apps mit Tagen und Uhrzeiten; neue App über die App-Auswahl */
+internal fun HomeActivity.appSperrenEinstellen(geaendert: () -> Unit = {}) {
+    val s = de.oejendorferdamm.dammlauncher.sperre.AppSperren
+    s.init(this)
+    val f = neuesFenster("Apps zeitweise sperren", 1200)
+    f.add(text(this, "Gesperrte Apps lassen sich in der eingestellten Zeit nicht öffnen – weder vom Startbildschirm noch aus „Alle Apps“ oder der Seitenleiste. " +
+        "Beispiel: Spiele Mo–Fr 13:30–18:00 (Lernzeit).", 22, Farben.TEXT2))
+    val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    f.add(liste)
+    fun aufbauen() {
+        liste.removeAllViews()
+        val regeln = s.liste().regeln
+        if (regeln.isEmpty()) liste.addView(text(this, "Noch keine App gesperrt.", 24, Farben.TEXT2))
+        regeln.forEach { r ->
+            liste.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(context, "🔒 ${r.name}:  ${r.tageText()}, ${Zeitraum.uhrzeit(r.zeit.von)}–${Zeitraum.uhrzeit(r.zeit.bis)} Uhr", 24), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(knopf(context, "Ändern") { sperreBearbeiten(r.paket, r.name, r) { aufbauen(); geaendert() } }, lp(rechts = 8.vp))
+                addView(knopf(context, "Entfernen", gefahr = true) { s.aendere(s.liste().regeln - r); aufbauen(); geaendert() })
+            }, lp(ViewGroup.LayoutParams.MATCH_PARENT, oben = 8.vp))
+        }
+    }
+    aufbauen()
+    f.knoepfe(knopf(this, "Fertig") { f.schliessen() }, knopf(this, "App sperren …", haupt = true) {
+        appAuswaehlen("Welche App sperren?") { app ->
+            val name = AppKatalog.finde(app.paket, app.aktivitaet)?.name ?: de.oejendorferdamm.dammlauncher.ui.AppNamen.raten(app.paket)
+            sperreBearbeiten(app.paket, name, null) { aufbauen(); geaendert() }
+        }
+    })
+}
+
+/** Tage und Uhrzeit einer Sperre; [alt] = bestehende Regel ersetzen */
+private fun HomeActivity.sperreBearbeiten(paket: String, name: String, alt: de.oejendorferdamm.dammlauncher.sperre.AppSperren.Regel?, fertig: () -> Unit) {
+    val s = de.oejendorferdamm.dammlauncher.sperre.AppSperren
+    val f = neuesFenster("$name sperren", 1100)
+    val tage = (alt?.tage ?: s.MO_FR).toMutableSet()
+    val reihe = LinearLayout(this)
+    fun tagWahl() {
+        reihe.removeAllViews()
+        (1..7).forEach { t -> reihe.addView(knopf(this, s.tagName(t), haupt = t in tage) { if (!tage.remove(t)) tage.add(t); tagWahl() }.apply { contentDescription = "Tag ${s.tagName(t)}" }, lp(rechts = 10.vp)) }
+    }
+    tagWahl()
+    f.add(text(this, "An diesen Tagen:", 22, Farben.TEXT2))
+    f.add(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(reihe) }, 8)
+    val von = eingabe(this, "Von, z. B. 13:30", alt?.let { Zeitraum.uhrzeit(it.zeit.von) } ?: "13:30")
+    val bis = eingabe(this, "Bis, z. B. 18:00", alt?.let { Zeitraum.uhrzeit(it.zeit.bis) } ?: "18:00")
+    f.add(text(this, "Gesperrt von … bis … Uhr:", 22, Farben.TEXT2), 20)
+    f.add(von, 8)
+    f.add(bis, 8)
+    f.knoepfe(knopf(this, "Abbrechen") { f.schliessen() }, knopf(this, "Sperren", haupt = true) {
+        val z = Zeitraum.aus("${von.text}-${bis.text}")
+        when {
+            tage.isEmpty() -> meldung("Bitte mindestens einen Tag wählen.")
+            z == null -> meldung("Bitte Uhrzeiten wie 13:30 und 18:00 eingeben (Ende nach Beginn).")
+            else -> {
+                val neu = de.oejendorferdamm.dammlauncher.sperre.AppSperren.Regel(paket, name, tage.toSet(), z)
+                val regeln = s.liste().regeln
+                s.aendere(if (alt != null) regeln.map { if (it == alt) neu else it } else regeln + neu)
+                f.schliessen()
+                meldung("$name ist ${neu.tageText()} von ${Zeitraum.uhrzeit(z.von)} bis ${Zeitraum.uhrzeit(z.bis)} Uhr gesperrt.")
+                fertig()
+            }
+        }
+    })
 }
