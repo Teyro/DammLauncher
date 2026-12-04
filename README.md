@@ -168,3 +168,10 @@ Android 8 und 11 in Full HD und 4K gegen einen Test-Server (`scripts/testserver.
 
 Die Testversion (debug) fragt statt GitHub und IServ einen lokalen Test-Server auf dem Gerät –
 das betrifft nur die Testversion, die Release-Version kennt ausschließlich HTTPS.
+
+## Installieren über F-Droid
+
+Alle Damm-Apps gibt es im eigenen F-Droid-Repo – mit automatischen Updates:
+**https://teyro.github.io/damm-fdroid/** (Anleitung und QR-Code).
+In F-Droid unter *Einstellungen → Paketquellen → +* diese Adresse eintragen:
+`https://teyro.github.io/damm-fdroid/repo?fingerprint=db7f158b6eb2c7eb17e79aa4a9ae0e9487c3c2228fe7de60b37a1979408c0604`
