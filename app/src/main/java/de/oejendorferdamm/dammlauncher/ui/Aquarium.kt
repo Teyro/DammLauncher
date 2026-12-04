@@ -328,7 +328,7 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
         schriften.add(Schrift("Super leise!", width * 0.5f, height * 0.4f, 0f, 0xFFFFE27A.toInt(), true))
         // Schatz-Video: im Sparmodus gleich, sonst nachdem die Truhe aufgegangen ist und die Münzen fliegen
         val x = width * 0.5f; val y = height * 0.87f
-        postDelayed({ onSchatz(x, y) }, if (spar) 300L else 1600L)
+        postDelayed({ if (isAttachedToWindow) onSchatz(x, y) }, if (spar) 300L else 1600L)   // Aquarium inzwischen zu: kein Video
     }
 
     private fun schritt(dt: Float) {

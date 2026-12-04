@@ -2373,10 +2373,10 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         val flaeche = android.view.TextureView(this)
         fun zu() {
             if (partyVideo !== ebene) return
+            partyVideo = null   // zuerst: removeView löst onSurfaceTextureDestroyed → zu() erneut aus
             try { spieler.stop() } catch (_: Exception) {}
             spieler.release()
             wurzel.removeView(ebene)
-            partyVideo = null
         }
         flaeche.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
