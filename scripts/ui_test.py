@@ -437,13 +437,15 @@ def main():
     # 26.12: Übersicht mit eigener Gruppe „Verwaltung“ (Sicherheit, Verteilung & Statistik, Wartung & Updates)
     screenshot("14t_einstellungen_verwaltung.png")
     for seite, bild in (("Sicherheit", "14t1_sicherheit.png"), ("Verteilung & Statistik", "14t2_verteilung_statistik.png")):
-        tippe(seite)
+        if not tippe(seite):
+            scrolle_zu(seite, w // 6)
         time.sleep(1.5)
         screenshot(bild)
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
     # 26.12: App-Sperren – Kontakte ganztägig an allen Tagen sperren, dann Start über „Alle Apps“ versuchen
-    scrolle_zu("App-Sperren", w // 6)
+    if not tippe("App-Sperren"):  # steht oft nur halb im Bild – direkt antippen geht trotzdem
+        scrolle_zu("App-Sperren", w // 6)
     time.sleep(1.5)
     if tippe("Gesperrte Apps bearbeiten …"):
         time.sleep(1.5)
