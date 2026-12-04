@@ -18,7 +18,8 @@ object Leistung {
     const val SPAR = "spar"
 
     /** Was die Automatik für dieses Board wählt */
-    val automatischSparsam: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+    // gemeinsam in damm-core: Android < 10, wenig Speicher oder < 2,5 GB RAM
+    val automatischSparsam: Boolean get() = de.oejendorferdamm.core.leistung.Leistungsstufe.automatischSparsam
 
     val sparsam: Boolean get() = when (Geraet.leistung) {
         VOLL -> false
