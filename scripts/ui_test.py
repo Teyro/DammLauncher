@@ -443,7 +443,7 @@ def main():
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
     # 26.12: App-Sperren – Kontakte ganztägig an allen Tagen sperren, dann Start über „Alle Apps“ versuchen
-    tippe("App-Sperren")
+    scrolle_zu("App-Sperren", w // 6)
     time.sleep(1.5)
     if tippe("Gesperrte Apps bearbeiten …"):
         time.sleep(1.5)
@@ -483,7 +483,7 @@ def main():
     home()
     lang(w * 85 // 100, h * 70 // 100)
     time.sleep(2)
-    tippe("Wartung & Updates")
+    scrolle_zu("Wartung & Updates", w // 6)
     time.sleep(1.5)
     screenshot("14t3_wartung_updates.png")
     if scrolle_zu("Quelle beim Einschalten", w // 6, antippen=False):
@@ -528,7 +528,7 @@ def main():
     else:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
-    tippe("Verteilung & Statistik")
+    scrolle_zu("Verteilung & Statistik", w // 6)
     time.sleep(1.5)
     if scrolle_zu("Boss-Modus …", w // 6):
         time.sleep(1.5)
@@ -718,7 +718,7 @@ def main():
     time.sleep(3)
     lang(w * 85 // 100, h * 70 // 100)
     time.sleep(2)
-    tippe("Verteilung & Statistik")
+    scrolle_zu("Verteilung & Statistik", w // 6)
     time.sleep(1.5)
     if scrolle_zu("Statistik ansehen …", w // 6):
         time.sleep(3)
