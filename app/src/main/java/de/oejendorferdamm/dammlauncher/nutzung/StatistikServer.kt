@@ -59,9 +59,10 @@ object StatistikServer {
     fun faellig(c: Context): Boolean {
         init(c)
         val jetzt = System.currentTimeMillis()
-        if (jetzt - letzterVersuch < STUNDE || !(automatisch && eingerichtet() || schulNextcloud && SchulZugang.lese(c) != null)) return false
-        letzterVersuch = jetzt // gleich vormerken: der Takt fragt alle 30 s, das Hochladen läuft im Hintergrund
-        return true
+        if (jetzt - letzterVersuch < STUNDE) return false
+        // gleich vormerken – auch wenn nichts eingerichtet ist: der Takt fragt alle 30 s, und SchulZugang.lese ist eine Abfrage bei DammTable
+        letzterVersuch = jetzt
+        return automatisch && eingerichtet() || schulNextcloud && SchulZugang.lese(c) != null
     }
     private const val STUNDE = 60 * 60_000L
 
