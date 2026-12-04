@@ -451,6 +451,9 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             netz.execute { if (stundenplanLaden()) haupt.post { kachelnNeu() } }
         }
         if (Status.faellig()) netz.execute { Status.senden(this) }
+        // Nutzungsstatistik in die Schul-Nextcloud: gleich nach dem Start, dann stündlich
+        if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an && de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(this))
+            netz.execute { de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext) }
         leistenSperren()
         if (k.elemente.any { it is Element.Widget && it.provider == Element.ABWESEND } && System.currentTimeMillis() - Geraet.abwesendGeladen > 5 * 60_000L) {
             Geraet.abwesendGeladen = System.currentTimeMillis() // auch bei Fehler nicht gleich wieder

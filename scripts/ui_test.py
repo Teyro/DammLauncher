@@ -434,8 +434,17 @@ def main():
     lang(w * 85 // 100, h * 70 // 100)
     time.sleep(2)
     # 1.6.4: Quelle beim Einschalten (Emulator hat keine Eingänge → Hinweis)
-    tippe("Bedienung")
+    # 26.12: Übersicht mit eigener Gruppe „Verwaltung“ (Sicherheit, Verteilung & Statistik, Wartung & Updates)
+    screenshot("14t_einstellungen_verwaltung.png")
+    for seite, bild in (("Sicherheit", "14t1_sicherheit.png"), ("Verteilung & Statistik", "14t2_verteilung_statistik.png")):
+        tippe(seite)
+        time.sleep(1.5)
+        screenshot(bild)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1.5)
+    tippe("Wartung & Updates")
     time.sleep(1.5)
+    screenshot("14t3_wartung_updates.png")
     if scrolle_zu("Quelle beim Einschalten", w // 6, antippen=False):
         screenshot("14z_quelle_beim_einschalten.png")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -478,7 +487,7 @@ def main():
     else:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
-    tippe("Verwaltung")
+    tippe("Verteilung & Statistik")
     time.sleep(1.5)
     if scrolle_zu("Boss-Modus …", w // 6):
         time.sleep(1.5)
@@ -668,7 +677,7 @@ def main():
     time.sleep(3)
     lang(w * 85 // 100, h * 70 // 100)
     time.sleep(2)
-    tippe("Verwaltung")
+    tippe("Verteilung & Statistik")
     time.sleep(1.5)
     if scrolle_zu("Statistik ansehen …", w // 6):
         time.sleep(3)

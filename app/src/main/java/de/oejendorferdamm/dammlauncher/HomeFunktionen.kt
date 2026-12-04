@@ -741,7 +741,7 @@ internal fun HomeActivity.starteApp(paket: String, name: String) {
 }
 
 /**
- * Quelle-Knopf: gewählter Eingang (Einstellungen → Bedienung → Quelle beim Einschalten) → sofort umschalten;
+ * Quelle-Knopf: gewählter Eingang (Einstellungen → Wartung & Updates → Quelle beim Einschalten) → sofort umschalten;
  * sonst Liste der Eingänge; bietet das Gerät Apps keine an, die dafür gewählte App öffnen.
  */
 internal fun HomeActivity.quelleKnopf() {

@@ -28,7 +28,7 @@ object StatistikServer {
     var adresse: String
         get() = p.getString("adresse", "") ?: ""
         set(v) = p.edit().putString("adresse", v.trim().trimEnd('/')).apply()
-    /** Ohne eigenen Webserver: täglich in die Schul-Nextcloud (Zugang aus DammTable), Ordner Statistik/<Haus>/<Board> */
+    /** Ohne eigenen Webserver: stündlich und nach jedem Start in die Schul-Nextcloud (Zugang aus DammTable), Ordner Statistik/<Haus>/<Board> */
     var schulNextcloud: Boolean
         get() = p.getBoolean("schule", true)
         set(v) = p.edit().putBoolean("schule", v).apply()
@@ -52,8 +52,18 @@ object StatistikServer {
     fun eingerichtet() = adresse.startsWith("https://") && zugang() != null
 
     private fun heute() = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN).format(Date())
-    /** Einmal am Tag (TagesJob), wenn eingeschaltet */
-    fun faellig(c: Context) = letzterTag != heute() && (automatisch && eingerichtet() || schulNextcloud && SchulZugang.lese(c) != null)
+    /** Letzter Versuch in diesem Prozess – 0 nach dem Start des Launchers, damit gleich hochgeladen wird */
+    @Volatile private var letzterVersuch = 0L
+    /** Stündlich und nach dem Start (Takt des Startbildschirms, TagesJob), wenn eingeschaltet. Auch nach Fehlern erst in einer Stunde wieder. */
+    @Synchronized
+    fun faellig(c: Context): Boolean {
+        init(c)
+        val jetzt = System.currentTimeMillis()
+        if (jetzt - letzterVersuch < STUNDE || !(automatisch && eingerichtet() || schulNextcloud && SchulZugang.lese(c) != null)) return false
+        letzterVersuch = jetzt // gleich vormerken: der Takt fragt alle 30 s, das Hochladen läuft im Hintergrund
+        return true
+    }
+    private const val STUNDE = 60 * 60_000L
 
     /** Ordner in der Schul-Nextcloud: Statistik/<Haus oder Jahrgang>/<Board> */
     fun schulOrdner(z: SchulZugang.Zugang, board: String = boardOrdner()): String {
@@ -101,6 +111,7 @@ object StatistikServer {
     /** Alles hochladen; gibt eine Meldung zurück (wirft nie) */
     fun hochladen(c: Context, tage: Int = 14): String {
         init(c)
+        letzterVersuch = System.currentTimeMillis()
         val z = zugang()
         val schule = if (z == null || !eingerichtet()) SchulZugang.lese(c)?.takeIf { schulNextcloud } else null
         if ((z == null || !eingerichtet()) && schule == null) return "Kein Webserver eingetragen und keine Schul-Nextcloud (DammTable).".also { meldung = it }
@@ -108,11 +119,12 @@ object StatistikServer {
             val dav = if (schule != null) WebDav(schule.dav, schule.benutzer, schule.passwort) else WebDav(adresse, z!!.first, z.second)
             val ordner = if (schule != null) schulOrdner(schule) else boardOrdner()
             dav.ordner(ordner)
-            dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
+            // Bericht (.odt) nur einmal am Tag – stündlich reichen Rohdaten und Zusammenfassung für den Viewer
+            if (letzterTag != heute()) dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
             dav.putAtomar("$ordner/nutzung.csv", csv(c, tage).toByteArray(Charsets.UTF_8), "text/csv")
             dav.putAtomar("$ordner/nutzung.json", json(c, tage).toString(1).toByteArray(Charsets.UTF_8), "application/json")
             letzterTag = heute()
-            "Hochgeladen ${SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN).format(Date())} nach „$ordner“ (.odt, .csv, .json).".also { meldung = it }
+            "Hochgeladen ${SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN).format(Date())} nach „$ordner“ (.csv, .json; .odt täglich).".also { meldung = it }
         } catch (e: Exception) {
             "Hochladen fehlgeschlagen: ${e.message}".also { meldung = it }
         }

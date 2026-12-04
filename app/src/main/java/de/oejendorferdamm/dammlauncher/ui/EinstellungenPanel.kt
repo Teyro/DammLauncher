@@ -110,12 +110,17 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
                 listOf(::teilAussehen, ::teilHintergrund, ::teilSymboleundSchrift)),
             Seite("Startbildschirm", "🖥️", 0xFF2563EB.toInt(), { k -> (if (k.minimal.an) "Minimalmodus · " else "") + "${k.spalten} × ${k.zeilen} Raster · Ränder · Widgets · Apps" },
                 listOf(::teilMinimal, ::teilRaster, ::teilAbstandzumBildschirmrand, ::teilWidgetsundAblage, ::teilApps)),
-            Seite("Bedienung", "👆", 0xFF0891B2.toInt(), { k -> (if (k.pin == null) "ohne PIN" else "mit PIN") + (if (k.startQuelle.id.isNotEmpty()) " · Startquelle " + k.startQuelle.name.ifBlank { "an" } else "") + " · Gesten · Seitenleiste " + (if (k.seitenleiste.an) "an" else "aus") },
-                listOf(::teilBedienung, ::teilStartQuelle, ::teilGesten, ::teilSeitenleiste)),
+            Seite("Bedienung", "👆", 0xFF0891B2.toInt(), { k -> "Leistung · Gesten · Seitenleiste " + (if (k.seitenleiste.an) "an" else "aus") },
+                listOf(::teilBedienung, ::teilGesten, ::teilSeitenleiste)),
             Seite("Schule", "🏫", 0xFF16A34A.toInt(), { k -> "Stundenplan, Pausen, Hinweise, Schüler-Ansicht" + (if (k.schueler.an) " (an)" else "") },
-                listOf(::teilStundenplanundProfile, ::teilSchulzeiten, ::teilHinweisBand, ::teilSchuelerAnsicht, ::teilAbwesenheiten, ::teilAufraeumen)),
-            Seite("Verwaltung", "☁️", 0xFFEA580C.toInt(), { _ -> "Vorlage für alle Boards, Datei, Updates" + (if (a.bossAktiv()) " · Boss-Modus aktiv" else "") },
-                listOf(::teilZentraleVerteilungIServ, ::teilNutzung, ::teilDatei, ::teilUpdates, ::teilUhrzeit)),
+                listOf(::teilStundenplanundProfile, ::teilSchulzeiten, ::teilHinweisBand, ::teilSchuelerAnsicht, ::teilAbwesenheiten)),
+            // ab hier: Gruppe „Verwaltung“ – nur für die Einrichtung, nicht für den Unterricht
+            Seite("Sicherheit", "🔒", 0xFFDC2626.toInt(), { k -> (if (k.pin == null) "ohne PIN" else "mit PIN") + (if (k.bearbeitenGesperrt) " · Startbildschirm gesperrt" else "") },
+                listOf(::teilSicherheit)),
+            Seite("Verteilung & Statistik", "☁️", 0xFFEA580C.toInt(), { _ -> "Vorlagen für alle Boards, Nutzungsstatistik" + (if (a.bossAktiv()) " · Boss-Modus aktiv" else "") },
+                listOf(::teilZentraleVerteilungIServ, ::teilNutzung)),
+            Seite("Wartung & Updates", "🔧", 0xFF4B5563.toInt(), { k -> "Updates, Uhrzeit, Aufräumen, Datei" + (if (k.startQuelle.id.isNotEmpty()) " · Startquelle " + k.startQuelle.name.ifBlank { "an" } else "") },
+                listOf(::teilUpdates, ::teilUhrzeit, ::teilStartQuelle, ::teilAufraeumen, ::teilDatei)),
             Seite("Über DammLauncher", "ℹ️", 0xFF6B7280.toInt(), { _ -> "Version ${BuildConfig.VERSION_NAME} · Lizenzen" }, listOf(::teilUeberDammLauncher))
         )
     }
@@ -194,7 +199,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
     /** Übersicht im Stil der Android-Einstellungen: je Bereich eine Zeile mit Symbol, Titel und Kurzinfo. */
     private fun uebersicht(k: Konfig) {
         // wie in allen Damm-Apps (Material 3): eigene Bereiche als zusammenhängende Segmente, darunter „Allgemein“
-        listOf(null to seiten.dropLast(2), "Allgemein" to seiten.takeLast(2)).forEach { (gruppe, liste) ->
+        listOf(null to seiten.take(4), "Verwaltung" to seiten.drop(4).dropLast(1), "Allgemein" to seiten.takeLast(1)).forEach { (gruppe, liste) ->
             if (gruppe != null) inhalt.addView(text(c, gruppe, 23, M3.primaer).apply {
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); setPadding(26.vp, 0, 26.vp, 0)
             }, lp(ViewGroup.LayoutParams.MATCH_PARENT, oben = 30.vp))
@@ -365,7 +370,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         add(text(c, "Wirft alles ab, was nicht nötig ist: keine Widgets, keine Randleisten, kein Tagesfoto-Abruf, kein Bildschirmschoner, keine Abrufe im Hintergrund. Nur Uhr, Tafel, Timer und Quelle bleiben.", 21, Farben.TEXT2), 6)
         val eingaenge = de.oejendorferdamm.dammlauncher.pflege.StartQuelle.eingaenge(c)
         add(text(c, "Quelle-Knopf: " + when {
-            eingaenge.isNotEmpty() && k.startQuelle.id.isNotEmpty() -> "schaltet auf „${k.startQuelle.name.ifBlank { k.startQuelle.id }}“ (Bedienung → Quelle beim Einschalten)."
+            eingaenge.isNotEmpty() && k.startQuelle.id.isNotEmpty() -> "schaltet auf „${k.startQuelle.name.ifBlank { k.startQuelle.id }}“ (Wartung & Updates → Quelle beim Einschalten)."
             eingaenge.isNotEmpty() -> "zeigt die Eingänge dieses Boards zur Auswahl."
             m.quelle != null -> "öffnet „${m.quelle.titel ?: AppKatalog.finde(m.quelle.paket, m.quelle.aktivitaet)?.name ?: m.quelle.paket}“."
             else -> "Dieses Board meldet Apps keine Eingänge. Der Knopf ist ausgeblendet, unten steht stattdessen ein Hinweis zum Quelle-Wechseln am Board. " +
@@ -422,6 +427,11 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             (c as? android.app.Activity)?.recreate() // Schatten, Glas und Hintergrund neu aufbauen
         }
         add(text(c, "Android ${android.os.Build.VERSION.RELEASE}: Automatisch heißt ab Android 10 volle Darstellung, darunter sparsam – keine Animationen, schmale Schatten, kein Milchglas, Hintergrundbild in Bildschirmgröße. Gilt nur für dieses Board.", 21, Farben.TEXT2), 6)
+    }
+
+    /** PIN und Sperre – gehört zur Verwaltung, nicht zur täglichen Bedienung */
+    private fun teilSicherheit(k: Konfig) {
+        abschnitt("Sicherheit")
         add(schalter(c, "Startbildschirm gegen Verändern sperren", k.bearbeitenGesperrt) { an -> aendere { it.copy(bearbeitenGesperrt = an) } })
         knoepfe(
             knopf(c, if (k.pin == null) "PIN für Einstellungen festlegen …" else "PIN ändern …") { a.pinFestlegen() },
@@ -673,7 +683,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         val sv = de.oejendorferdamm.dammlauncher.nutzung.StatistikServer
         sv.init(c)
         if (de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.lese(c) != null) {
-            add(schalter(c, "Täglich in die Schul-Nextcloud (Ordner „Statistik“ je Haus und Board)", sv.schulNextcloud) { sv.schulNextcloud = it }, 8)
+            add(schalter(c, "Statistik in die Schul-Nextcloud (stündlich und nach jedem Start, Ordner „Statistik“ je Haus und Board)", sv.schulNextcloud) { sv.schulNextcloud = it }, 8)
             add(text(c, "Für die Schulleitung: welche Apps wie oft und wie lange laufen. Es werden nur Apps und Zeiten dieses Boards übertragen, keine Inhalte. Ein eigener Webserver unten geht vor.", 21, Farben.TEXT2), 18)
         }
         add(text(c, "Auf einen Webserver (WebDAV, z. B. Nextcloud oder IServ): je Board ein Ordner mit dem Bericht (.odt), den Rohdaten (.csv) und einer Zusammenfassung (.json).", 21, Farben.TEXT2), 18)

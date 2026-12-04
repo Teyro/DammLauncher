@@ -74,7 +74,7 @@ object Status {
 
     /**
      * Bewusst knapp: Board an, ob gerade eine App vorn ist (ohne Namen), Version.
-     * Wer sehen will, was genau lief, muss ans Board (Einstellungen → Verwaltung → Nutzungsstatistik).
+     * Wer sehen will, was genau lief, muss ans Board (Einstellungen → Verteilung & Statistik → Nutzungsstatistik).
      */
     fun onlineBericht(appVorn: Boolean): JSONObject = JSONObject()
         .put("kennung", Geraet.kennung)
