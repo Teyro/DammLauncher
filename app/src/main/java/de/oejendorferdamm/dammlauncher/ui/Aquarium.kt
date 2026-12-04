@@ -77,7 +77,8 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
         fun setzeAnzahl(c: Context, v: Int) = p(c).edit().putInt("anzahl", v).apply()
     }
 
-    private val ziel = Einstellung.ziel(context)
+    // Sparmodus (alte Boards): höchstens 40 Fische – genau die Zahl für den Schatz
+    private val ziel = Einstellung.ziel(context).let { if (Leistung.sparsam) minOf(it, 40) else it }
     private val takt = Einstellung.takt(context).toFloat()
     /** Mit Dauer: Sekunden bis zur Truhe (bei durchgehender Ruhe), sonst null = fester [takt] */
     private val dauerSek: Float? = Einstellung.dauer(context).let { d ->
@@ -100,7 +101,8 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
 
     private enum class Art(val name_: String, val groesse: Float, val tempo: Float) {
         CLOWN("Clownfisch", 1f, 1f), DOKTOR("Doktorfisch", 1.15f, 1.1f), FALTER("Falterfisch", 1.05f, 0.8f),
-        NEON("Neonfisch", 0.6f, 1.5f), KUGEL("Kugelfisch", 0.95f, 0.6f), SCHILDKROETE("Schildkröte", 1.8f, 0.45f)
+        NEON("Neonfisch", 0.6f, 1.5f), KUGEL("Kugelfisch", 0.95f, 0.6f), SCHILDKROETE("Schildkröte", 1.8f, 0.45f),
+        KAISER("Kaiserfisch", 1.1f, 0.9f)
     }
 
     private class Fisch(val art: Art, var x: Float, var y: Float, var vx: Float, val phase: Float, val amp: Float, var richtung: Float = if (vx > 0) 1f else -1f, var gefressen: Float = -1f)
@@ -162,7 +164,12 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
     private fun mikrofonStoppen() { hoeren = false; hoerer = null }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); mikrofonStarten(); zuletzt = 0L; invalidate() }
-    override fun onDetachedFromWindow() { mikrofonStoppen(); Einstellung.setzeAnzahl(context, anzahl); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() {
+        mikrofonStoppen(); Einstellung.setzeAnzahl(context, anzahl)
+        sprites.values.forEach { sp -> sp.bilder.forEach { it.recycle() } }; sprites.clear()
+        hintergrund?.recycle(); hintergrund = null
+        super.onDetachedFromWindow()
+    }
 
     // ---------------------------------------------------------------- Zeichenwerkzeug (einmal angelegt)
 
@@ -201,10 +208,91 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
             pflanzen.add(Pflanze(x, h * (0.22f + Random.nextFloat() * 0.2f) * mitte, farben[i % farben.size], Random.nextFloat() * 6.28f, (14f + Random.nextFloat() * 10f) * s))
         }
         if (fische.isEmpty()) repeat(anzahl) { fische.add(neuerFisch(w, h, it, rein = false)) }
+        if (spar) { spritesBauen(); hintergrund = null }
+    }
+
+    // ---------------------------------------------------------------- Sparmodus: vorgezeichnet statt in Echtzeit
+
+    /**
+     * Alte Boards (CTOUCH, Android 8) schaffen die Vektor-Fische nicht: jeder Fisch braucht pro Bild Pfade, Ovale,
+     * Drehungen und ein Clipping – ab etwa 10 Fischen ruckelt alles. Im Sparmodus wird jede Art deshalb EINMAL in
+     * Bitmaps gezeichnet (3 Schwanzstellungen × 2 Richtungen); pro Bild wird nur noch verschoben. Wasser, Sand,
+     * Pflanzen, Korallen und Truhe liegen als ein Bild darunter.
+     */
+    private class Sprite(val bilder: Array<android.graphics.Bitmap>, val oxRechts: Float, val oxLinks: Float, val oy: Float)
+    private val sprites = HashMap<Art, Sprite>()
+    private var hintergrund: android.graphics.Bitmap? = null
+    private var hintergrundOffen = false
+    private val spriteFrames = 3
+
+    private fun spritesBauen() {
+        sprites.values.forEach { sp -> sp.bilder.forEach { it.recycle() } }
+        sprites.clear()
+        val merkeZeit = zeit
+        try {
+            for (art in Art.values()) {
+                val g = 70 * s * art.groesse
+                val links = 1.75f * g; val rechts = 1.3f * g; val oben = 1.25f * g; val unten = 1.05f * g
+                val bw = (links + rechts).toInt().coerceAtLeast(2); val bh = (oben + unten).toInt().coerceAtLeast(2)
+                val bilder = Array(spriteFrames * 2) { android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888) }
+                for (k in 0 until spriteFrames) {
+                    // Phase so wählen, dass der Schwanz links, mittig, rechts steht (Schildkröte: Paddel)
+                    val phase = (k - 1) * (Math.PI / 2).toFloat()
+                    zeit = if (art == Art.SCHILDKROETE) (k - 1) * 0.5f else 0f
+                    val vorlage = Fisch(art, links, oben, 1f, phase, 0f, 1f)
+                    val cR = Canvas(bilder[k])
+                    fisch(cR, vorlage)
+                    val cL = Canvas(bilder[spriteFrames + k])
+                    cL.scale(-1f, 1f, bw / 2f, 0f)
+                    cL.drawBitmap(bilder[k], 0f, 0f, null)
+                }
+                sprites[art] = Sprite(bilder, links, bw - links, oben)
+            }
+        } catch (_: OutOfMemoryError) {
+            sprites.values.forEach { sp -> sp.bilder.forEach { it.recycle() } }
+            sprites.clear()   // dann wie bisher in Echtzeit
+        } finally {
+            zeit = merkeZeit
+        }
+    }
+
+    /** Wasser, Sand, Pflanzen, Korallen und Truhe als ein Bild (neu, sobald die Truhe aufgeht) */
+    private fun hintergrundZeichnen(c: Canvas, w: Float, h: Float): Boolean {
+        val offen = anzahl >= ziel
+        if (hintergrund == null || hintergrundOffen != offen) {
+            hintergrund?.recycle(); hintergrund = null
+            try {
+                val bild = android.graphics.Bitmap.createBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.RGB_565)
+                val b = Canvas(bild)
+                val merkeZeit = zeit
+                zeit = 0f
+                b.drawColor(0xFF1F86C6.toInt())
+                sand(b, w, h)
+                for (pf in pflanzen) pflanze(b, pf, h)
+                korallen(b, w, h)
+                truhe(b, w * 0.5f, h * 0.87f)
+                zeit = merkeZeit
+                hintergrund = bild; hintergrundOffen = offen
+            } catch (_: OutOfMemoryError) { return false }
+        }
+        c.drawBitmap(hintergrund!!, 0f, 0f, null)
+        return true
+    }
+
+    private fun spriteZeichnen(c: Canvas, f: Fisch): Boolean {
+        if (f.gefressen >= 0f) return false
+        val sp = sprites[f.art] ?: return false
+        val rechts = f.richtung >= 0f
+        val takt = (zeit * 10f * f.art.tempo + f.phase) / (Math.PI / 2).toFloat()
+        val k = intArrayOf(1, 2, 1, 0)[((takt.toInt() % 4) + 4) % 4]   // Schwanz hin und her
+        val bild = sp.bilder[(if (rechts) 0 else spriteFrames) + k]
+        val y = f.y + sin(zeit * 1.8f + f.phase) * f.amp
+        c.drawBitmap(bild, f.x - (if (rechts) sp.oxRechts else sp.oxLinks), y - sp.oy, null)
+        return true
     }
 
     private fun neuerFisch(w: Int, h: Int, nr: Int, rein: Boolean): Fisch {
-        val art = if ((nr + 1) % 10 == 0) Art.SCHILDKROETE else listOf(Art.CLOWN, Art.DOKTOR, Art.FALTER, Art.NEON, Art.KUGEL, Art.NEON, Art.CLOWN)[Random.nextInt(7)]
+        val art = if ((nr + 1) % 10 == 0) Art.SCHILDKROETE else listOf(Art.CLOWN, Art.DOKTOR, Art.FALTER, Art.NEON, Art.KUGEL, Art.NEON, Art.CLOWN, Art.KAISER)[Random.nextInt(8)]
         val links = Random.nextBoolean()
         val v = (1.6f + Random.nextFloat() * 1.4f) * art.tempo * s * (if (links) 1 else -1)
         val x = if (rein) (if (links) -120f * s else w + 120f * s) else Random.nextFloat() * w
@@ -301,20 +389,23 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
         // Wasser
         // deckend: der Pinsel trägt sonst die Durchsichtigkeit der Blasen vom letzten Bild mit
         p.color = Color.WHITE
-        if (spar) { c.drawColor(0xFF1F86C6.toInt()) } else { p.shader = wasser; c.drawRect(0f, 0f, w, h, p); p.shader = null }
-        if (!spar) lichtstrahlen(c, w, h)
-        sand(c, w, h)
-        for (pf in pflanzen) pflanze(c, pf, h)
-        korallen(c, w, h)
-        truhe(c, w * 0.5f, h * 0.87f)
-        for (f in fische) fisch(c, f)
+        if (!(spar && hintergrundZeichnen(c, w, h))) {
+            if (spar) { c.drawColor(0xFF1F86C6.toInt()) } else { p.shader = wasser; c.drawRect(0f, 0f, w, h, p); p.shader = null }
+            if (!spar) lichtstrahlen(c, w, h)
+            sand(c, w, h)
+            for (pf in pflanzen) pflanze(c, pf, h)
+            korallen(c, w, h)
+            truhe(c, w * 0.5f, h * 0.87f)
+        }
+        for (f in fische) if (!(spar && spriteZeichnen(c, f))) fisch(c, f)
         hai?.let { haiZeichnen(c, it) }
         if (!spar) for (b in blasen) blase(c, b)
         for (m in muenzen) { p.color = 0xFFFFD34D.toInt(); c.drawCircle(m.x, m.y, 9 * s, p); p.color = 0xFFFFF1A8.toInt(); c.drawCircle(m.x - 3 * s, m.y - 3 * s, 3 * s, p) }
         for (t in schriften) texte(c, t)
         anzeige(c, w, h)
 
-        if (spar) postInvalidateDelayed(50) else postInvalidateOnAnimation()
+        // Sparmodus: 15 Bilder je Sekunde reichen für ruhig schwimmende Fische
+        if (spar) postInvalidateDelayed(66) else postInvalidateOnAnimation()
     }
 
     private fun lichtstrahlen(c: Canvas, w: Float, h: Float) {
@@ -471,6 +562,9 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
                 p.color = 0xFFFFF7D6.toInt(); oval.set(-0.6f, 0.1f, 0.6f, 0.75f); c.drawArc(oval, 0f, 180f, false, p)
             }
             Art.SCHILDKROETE -> schildkroete(c, schwanz)
+            Art.KAISER -> koerper(c, 0xFF1E3A8A.toInt(), 0.95f, 0.78f, schwanz, schwanzFarbe = 0xFFFACC15.toInt()) {
+                streifen(c, listOf(-0.42f, -0.14f, 0.14f, 0.42f), 0.045f, 0.78f, 0xFFFDE047.toInt(), 0)
+            }
         }
         c.restore()
     }

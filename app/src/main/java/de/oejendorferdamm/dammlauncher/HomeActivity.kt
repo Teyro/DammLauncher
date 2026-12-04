@@ -1141,6 +1141,12 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (sicher) { meldung("Im sicheren Start sind Widgets aus."); return }
         if (gesperrt()) { meldung("Der Startbildschirm ist gegen Verändern gesperrt (Einstellungen)."); return }
         val f = neuesFenster("Widget hinzufügen", 1100)
+        // Tages-Symbole (Fußballplatz, Obst, Pausen) kommen aus DammTable – ganz oben, damit man sie findet
+        val symbole = widgets.anbieter().firstOrNull { it.provider.packageName == "de.oejendorferdamm.dammtable" && it.provider.className.endsWith(".SymbolWidget") }
+        f.add(knopf(this, if (symbole != null) "⚽🍎  Tages-Symbole: Fußballplatz, Obst, Pausen (DammTable, 3×1)" else "⚽🍎  Tages-Symbole: erst DammTable installieren", haupt = symbole != null) {
+            if (symbole == null) { meldung("Die Tages-Symbole (Fußballplatz, Obst) kommen aus DammTable – bitte DammTable installieren und einmal öffnen."); return@knopf }
+            f.schliessen(); widgetAnlegen(symbole, 3, 1)
+        }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, 10)
         f.add(knopf(this, "🕒  Digitaluhr mit weißer Fläche (DammLauncher, 3×2)", haupt = true) { f.schliessen(); uhrAnlegen(Element.UHR) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, 10)
         f.add(knopf(this, "🕒  Digitaluhr transparent (DammLauncher, 3×2)", haupt = true) { f.schliessen(); uhrAnlegen(Element.UHR_TRANSPARENT) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, 10)
         f.add(knopf(this, "⏰  Noch … bis zur Pause (DammLauncher, 2×1)", haupt = true) { f.schliessen(); eingebautAnlegen(Element.PAUSE, 2, 1) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, 10)
