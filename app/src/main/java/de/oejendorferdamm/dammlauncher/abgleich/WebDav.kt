@@ -63,6 +63,30 @@ class WebDav(basis: String, benutzer: String, passwort: String) {
         return code
     }
 
+    /**
+     * Große Datei (Video) direkt in [ziel] streamen – nicht in den Speicher. Bei [etag] und unverändert: 304, nichts geladen.
+     * Rückgabe: (HTTP-Code, neuer ETag). Erst fertig geladen wird die Datei umbenannt – nie ein halbes Video.
+     */
+    fun ladeDatei(pfad: String, ziel: java.io.File, etag: String? = null, max: Long = 200L * 1024 * 1024): Pair<Int, String?> {
+        val c = oeffne(pfad, "GET")
+        c.readTimeout = 60_000
+        try {
+            etag?.let { c.setRequestProperty("If-None-Match", it) }
+            val code = pruefeCode(c)
+            if (code != 200) return code to null
+            val tmp = java.io.File(ziel.parentFile, ziel.name + ".tmp")
+            var summe = 0L
+            c.inputStream.use { ein -> tmp.outputStream().use { aus ->
+                val puffer = ByteArray(64 * 1024)
+                while (true) { val n = ein.read(puffer); if (n < 0) break; summe += n; if (summe > max) throw IOException("Datei ist zu groß"); aus.write(puffer, 0, n) }
+            } }
+            if (!tmp.renameTo(ziel)) { ziel.delete(); tmp.renameTo(ziel) }
+            return 200 to c.getHeaderField("ETag")
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** Datei holen; bei [etag] und unverändert kommt Code 304 ohne Daten. 404 → Code 404. */
     fun get(pfad: String, etag: String? = null, max: Int = 30 * 1024 * 1024): Antwort {
         val c = oeffne(pfad, "GET")

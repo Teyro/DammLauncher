@@ -37,7 +37,7 @@ import kotlin.random.Random
  * Pflanzen und gestreiften Fischen – im Sparmodus schlicht und mit weniger Bildern pro Sekunde.
  */
 @SuppressLint("ViewConstructor")
-class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, private val onZu: () -> Unit) : View(context) {
+class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, private val onSchatz: (x: Float, y: Float) -> Unit = { _, _ -> }, private val onZu: () -> Unit) : View(context) {
 
     // ---------------------------------------------------------------- Einstellungen & Stand
 
@@ -326,6 +326,9 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
             muenzen.add(Muenze(width * 0.5f, height * 0.86f, (Random.nextFloat() - 0.5f) * 22 * s, -(10f + Random.nextFloat() * 16f) * s, 0f))
         }
         schriften.add(Schrift("Super leise!", width * 0.5f, height * 0.4f, 0f, 0xFFFFE27A.toInt(), true))
+        // Schatz-Video: im Sparmodus gleich, sonst nachdem die Truhe aufgegangen ist und die Münzen fliegen
+        val x = width * 0.5f; val y = height * 0.87f
+        postDelayed({ onSchatz(x, y) }, if (spar) 300L else 1600L)
     }
 
     private fun schritt(dt: Float) {
@@ -500,25 +503,48 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
         astKoralle(c, ex, ey, laenge * 0.62f, winkel + 30f, tiefe - 1)
     }
 
+    /** Schatztruhe: Holzbretter mit Maserung, Goldbeschläge mit Nieten, Schloss; offen mit Goldmünzen und Edelsteinen */
     private fun truhe(c: Canvas, x: Float, y: Float) {
-        val b = 190 * s; val hh = 110 * s
+        val b = 210 * s; val hh = 118 * s
         val offen = anzahl >= ziel
-        // Kiste
-        p.color = 0xFF8A5A2B.toInt(); oval.set(x - b / 2, y - hh, x + b / 2, y); c.drawRoundRect(oval, 10 * s, 10 * s, p)
-        p.color = 0xFF6B4320.toInt(); c.drawRect(x - b / 2, y - hh * 0.55f, x + b / 2, y - hh * 0.45f, p)
-        p.color = 0xFFE8B931.toInt(); c.drawRect(x - 14 * s, y - hh * 0.7f, x + 14 * s, y - hh * 0.3f, p)
-        // Deckel (öffnet sich, wenn das Aquarium voll ist)
-        c.save()
-        c.rotate(if (offen) -35f else 0f, x - b / 2, y - hh)
-        p.color = 0xFF9C6A35.toInt(); oval.set(x - b / 2 - 6 * s, y - hh - 55 * s, x + b / 2 + 6 * s, y - hh + 4 * s); c.drawRoundRect(oval, 40 * s, 40 * s, p)
-        p.color = 0xFFE8B931.toInt(); c.drawRect(x - b / 2 - 6 * s, y - hh - 6 * s, x + b / 2 + 6 * s, y - hh + 4 * s, p)
-        c.restore()
+        val links = x - b / 2; val rechts = x + b / 2; val oben = y - hh
+        // Schatten im Sand
+        p.color = 0x33000000; oval.set(links - 14 * s, y - 10 * s, rechts + 14 * s, y + 16 * s); c.drawOval(oval, p)
+        // Kiste: drei Bretter mit dunklen Fugen und Maserung
+        p.color = 0xFF7A4A22.toInt(); oval.set(links, oben, rechts, y); c.drawRoundRect(oval, 12 * s, 12 * s, p)
+        p.color = 0xFF5E3816.toInt()
+        for (i in 1..2) c.drawRect(links + 6 * s, oben + hh * i / 3f - 2 * s, rechts - 6 * s, oben + hh * i / 3f + 2 * s, p)
+        if (!spar) { strich.color = 0x33000000; strich.strokeWidth = 2 * s; for (i in 0 until 3) { val yy = oben + hh * (i + 0.5f) / 3f; c.drawLine(links + 20 * s, yy, x - 30 * s, yy + 3 * s, strich); c.drawLine(x + 34 * s, yy - 2 * s, rechts - 24 * s, yy, strich) } }
+        // Goldbeschläge an den Kanten mit Nieten
+        val gold = 0xFFE8B931.toInt(); val goldDunkel = 0xFFB8860B.toInt()
+        p.color = gold
+        c.drawRect(links, oben, links + 16 * s, y, p); c.drawRect(rechts - 16 * s, oben, rechts, y, p)
+        c.drawRect(links, y - 12 * s, rechts, y, p)
+        p.color = goldDunkel
+        for (yy in listOf(oben + 14 * s, oben + hh / 2, y - 22 * s)) { c.drawCircle(links + 8 * s, yy, 3.5f * s, p); c.drawCircle(rechts - 8 * s, yy, 3.5f * s, p) }
+        // Schloss
+        p.color = gold; oval.set(x - 18 * s, oben + 8 * s, x + 18 * s, oben + 50 * s); c.drawRoundRect(oval, 6 * s, 6 * s, p)
+        p.color = 0xFF3B2410.toInt(); c.drawCircle(x, oben + 25 * s, 5 * s, p); c.drawRect(x - 2.5f * s, oben + 25 * s, x + 2.5f * s, oben + 38 * s, p)
+        // offen: Schimmer, Münzen und Edelsteine im Kasten
         if (offen) {
-            // Goldschimmer
-            if (!spar) { p.shader = RadialGradient(x, y - hh, b, 0x88FFE27A.toInt(), 0x00FFE27A, Shader.TileMode.CLAMP); c.drawCircle(x, y - hh, b, p); p.shader = null }
+            if (!spar) { p.shader = RadialGradient(x, oben, b * 1.1f, 0x99FFE27A.toInt(), 0x00FFE27A, Shader.TileMode.CLAMP); c.drawCircle(x, oben, b * 1.1f, p); p.shader = null }
             p.color = 0xFFFFD34D.toInt()
-            for (i in 0 until 9) c.drawCircle(x - b * 0.35f + i * b * 0.09f, y - hh - 6 * s - (i % 3) * 9 * s, 13 * s, p)
+            for (i in 0 until 11) c.drawCircle(links + 24 * s + i * (b - 48 * s) / 10f, oben - 4 * s - (i % 3) * 10 * s, 13 * s, p)
+            p.color = 0xFFFFF1A8.toInt(); for (i in 0 until 11 step 2) c.drawCircle(links + 20 * s + i * (b - 48 * s) / 10f, oben - 8 * s - (i % 3) * 10 * s, 4 * s, p)
+            for ((dx, farbe) in listOf(-0.25f to 0xFFE11D48.toInt(), 0.05f to 0xFF22C55E.toInt(), 0.3f to 0xFF3B82F6.toInt())) {
+                p.color = farbe; val gx = x + b * dx; val gy = oben - 24 * s
+                pfad.reset(); pfad.moveTo(gx, gy - 10 * s); pfad.lineTo(gx + 9 * s, gy); pfad.lineTo(gx, gy + 10 * s); pfad.lineTo(gx - 9 * s, gy); pfad.close(); c.drawPath(pfad, p)
+            }
         }
+        // Deckel (gewölbt, mit Goldband) – klappt auf, wenn das Aquarium voll ist
+        c.save()
+        c.rotate(if (offen) -38f else 0f, links, oben)
+        p.color = 0xFF8E5A2C.toInt(); oval.set(links - 6 * s, oben - 62 * s, rechts + 6 * s, oben + 6 * s); c.drawRoundRect(oval, 46 * s, 46 * s, p)
+        p.color = 0xFF6B4320.toInt(); c.drawRect(links - 6 * s, oben - 18 * s, rechts + 6 * s, oben - 14 * s, p)
+        p.color = gold; c.drawRect(links - 6 * s, oben - 8 * s, rechts + 6 * s, oben + 6 * s, p)
+        c.drawRect(x - 12 * s, oben - 60 * s, x + 12 * s, oben - 6 * s, p)
+        p.color = goldDunkel; c.drawCircle(x, oben - 30 * s, 4 * s, p)
+        c.restore()
     }
 
     private fun blase(c: Canvas, b: Blase) {

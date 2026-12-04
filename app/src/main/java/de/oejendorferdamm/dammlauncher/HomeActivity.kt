@@ -2315,7 +2315,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             return
         }
         panelZu()
-        val a = de.oejendorferdamm.dammlauncher.ui.AquariumAnsicht(this, erlaubt) { aquariumBeenden() }.apply { elevation = 35f.vp }
+        val a = de.oejendorferdamm.dammlauncher.ui.AquariumAnsicht(this, erlaubt, onSchatz = { x, y -> schatzVideo(x, y) }) { aquariumBeenden() }.apply { elevation = 35f.vp }
         aquarium = a
         wurzel.addView(a, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -2335,6 +2335,81 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED) meldung("Ohne Mikrofon: Fische und Hai per Fingertipp.")
             aquariumStarten()
         }
+    }
+
+    /**
+     * Schatz-Video, wenn das Leise-Aquarium voll ist: „Schatz.mp4“ aus dem Board-Ordner der Schul-Freigabe
+     * (DammBoard/, sonst DammLauncher/), einmal geladen und täglich abgeglichen. Fehlt die Datei oder ist der
+     * Ordner nicht erreichbar, geht es ohne Video weiter. Sparmodus: einfach im Vollbild; sonst wächst das Video
+     * aus der Truhe heraus ([x], [y] = Truhe).
+     */
+    private fun schatzVideo(x: Float, y: Float) {
+        val datei = java.io.File(filesDir, "schatz.mp4")
+        val prefs = getSharedPreferences("schatz", MODE_PRIVATE)
+        Thread {
+            try {
+                val pw = de.oejendorferdamm.dammlauncher.abgleich.SchulOrdner.passwort()
+                val faellig = System.currentTimeMillis() - prefs.getLong("geprueft", 0L) > 24 * 3600_000L || !datei.exists()
+                if (pw != null && faellig) {
+                    val dav = de.oejendorferdamm.dammlauncher.abgleich.SchulOrdner.dav(pw)
+                    for (pfad in listOf("DammBoard/Schatz.mp4", "DammLauncher/Schatz.mp4")) {
+                        val (code, etag) = dav.ladeDatei(pfad, datei, prefs.getString("etag_" + pfad, null)?.takeIf { datei.exists() })
+                        if (code == 200 || code == 304) { if (etag != null) prefs.edit().putString("etag_" + pfad, etag).apply(); break }
+                    }
+                    prefs.edit().putLong("geprueft", System.currentTimeMillis()).apply()
+                }
+            } catch (_: Exception) {
+                // nicht erreichbar: eine schon geladene Fassung reicht
+            }
+            if (datei.exists() && datei.length() > 0) runOnUiThread { schatzZeigen(datei, x, y) }
+        }.start()
+    }
+
+    private fun schatzZeigen(datei: java.io.File, x: Float, y: Float) {
+        if (partyVideo != null) return
+        val spar = de.oejendorferdamm.dammlauncher.ui.Leistung.sparsam
+        val ebene = FrameLayout(this).apply { setBackgroundColor(if (spar) Color.BLACK else Color.TRANSPARENT); elevation = 97f.vp; isClickable = true }
+        val spieler = android.media.MediaPlayer()
+        val flaeche = android.view.TextureView(this)
+        fun zu() {
+            if (partyVideo !== ebene) return
+            try { spieler.stop() } catch (_: Exception) {}
+            spieler.release()
+            wurzel.removeView(ebene)
+            partyVideo = null
+        }
+        flaeche.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                try {
+                    spieler.setSurface(android.view.Surface(st))
+                    spieler.setDataSource(datei.absolutePath)
+                    spieler.setOnCompletionListener { zu() }
+                    spieler.setOnErrorListener { _, _, _ -> zu(); true }
+                    spieler.setOnPreparedListener { mp ->
+                        mp.start()
+                        if (!spar) {
+                            // aus der Truhe heraus: klein an der Truhe, dann groß in die Mitte, Hintergrund dunkelt ab
+                            flaeche.pivotX = 0f; flaeche.pivotY = 0f
+                            flaeche.scaleX = 0.05f; flaeche.scaleY = 0.05f
+                            flaeche.translationX = x - ebene.width * 0.025f; flaeche.translationY = y - ebene.height * 0.05f
+                            flaeche.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(900)
+                                .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).start()
+                            android.animation.ValueAnimator.ofArgb(Color.TRANSPARENT, Color.BLACK).apply {
+                                duration = 900; addUpdateListener { ebene.setBackgroundColor(it.animatedValue as Int) }; start()
+                            }
+                        }
+                    }
+                    spieler.prepareAsync()
+                } catch (_: Exception) { zu() }
+            }
+            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean { zu(); return true }
+            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+        }
+        ebene.addView(flaeche, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        ebene.setOnClickListener { zu() }
+        wurzel.addView(ebene, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        partyVideo = ebene
     }
 
     /** Geburtstagsvideo im Vollbild; Antippen oder Ende schließt es – dann gibt es gleich Konfetti. true = es läuft */
