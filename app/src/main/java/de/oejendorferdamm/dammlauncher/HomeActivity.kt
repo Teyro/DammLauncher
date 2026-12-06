@@ -452,8 +452,10 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         }
         if (Status.faellig()) netz.execute { Status.senden(this) }
         // Nutzungsstatistik in die Schul-Nextcloud: gleich nach dem Start, dann stündlich
-        if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an && de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(this))
-            netz.execute { de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext) }
+        // faellig fragt einmal pro Stunde DammTable (ContentProvider, ggf. mit Nachladen) – nicht auf dem Hauptthread
+        if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an) netz.execute {
+            if (de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(applicationContext)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext)
+        }
         // App-Sperren der Schule: gleich nach dem Start, dann stündlich
         if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(this)) netz.execute { de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(applicationContext) }
         leistenSperren()

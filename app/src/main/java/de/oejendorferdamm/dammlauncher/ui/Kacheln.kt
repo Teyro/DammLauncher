@@ -192,6 +192,7 @@ class OrdnerZelle(context: Context) : View(context) {
         setShadowLayer(Leistung.schatten(6f), 0f, 2f, 0xE6000000.toInt())
     }
     private val feld = RectF()
+    private val ziel = RectF()
 
     init {
         isClickable = true
@@ -259,7 +260,7 @@ class OrdnerZelle(context: Context) : View(context) {
             val b = bilder[a.schluessel] ?: return@forEachIndexed
             val x = feld.left + g * 0.07f + (i % n) * zelle + (zelle - klein) / 2
             val y = feld.top + g * 0.07f + (i / n) * zelle + (zelle - klein) / 2
-            canvas.drawBitmap(b, null, RectF(x, y, x + klein, y + klein), bildPaint)
+            ziel.set(x, y, x + klein, y + klein); canvas.drawBitmap(b, null, ziel, bildPaint)
         }
         if (mitText) {
             val t = TextUtils.ellipsize(o.name, textPaint, width * 0.96f, TextUtils.TruncateAt.END).toString()
