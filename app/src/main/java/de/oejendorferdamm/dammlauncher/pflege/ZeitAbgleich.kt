@@ -11,14 +11,20 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 
 /**
- * Uhrzeit vom Zeitserver (Standard: PTB, die amtliche Zeit in Deutschland). Ist die Board-Uhr falsch,
+ * Uhrzeit vom Zeitserver (Standard: adminforge – Stratum-2 aus PTB-/Stratum-1-Quellen in DE/AT, ohne IP-Logging;
+ * fällt ntp1 aus, werden ntp2/ntp3 gefragt). Ist die Board-Uhr falsch,
  * zeigen die Uhren des Launchers trotzdem die richtige Zeit ([versatzMs]). Hat DammLauncher die Erlaubnis
  * WRITE_SECURE_SETTINGS (einmal: adb shell pm grant de.oejendorferdamm.dammlauncher
  * android.permission.WRITE_SECURE_SETTINGS – oder über die Geräteverwaltung), stellt er zusätzlich den
  * Zeitserver des Systems ein und schaltet „Uhrzeit automatisch“ an, dann stimmt die Zeit überall.
  */
 object ZeitAbgleich {
-    const val STANDARD = "ptbtime1.ptb.de"
+    const val STANDARD = "ntp1.adminforge.de"
+    /** Frühere Vorgabe – gespeicherte Vorlagen damit bekommen den neuen Standard. */
+    const val ALT = "ptbtime1.ptb.de"
+    private val ERSATZ = listOf("ntp2.adminforge.de", "ntp3.adminforge.de")
+    /** Einmal am Tag „Uhrzeit automatisch“ aus/an: Android holt sich dann sofort die Zeit vom Zeitserver und stellt die Uhr. */
+    private const val TAG_MS = 24 * 60 * 60_000L
     val SERVER = Regex("^[A-Za-z0-9.\\-]{1,253}$")
 
     /** Board-Uhr minus richtige Zeit wird abgezogen: richtige Zeit = currentTimeMillis() + versatzMs. */
@@ -30,6 +36,9 @@ object ZeitAbgleich {
         private set
     @Volatile var systemGesetzt = false
         private set
+    /** Wann die Systemuhr zuletzt neu gestellt wurde (0 = nie). */
+    @Volatile var gestellt = 0L
+        private set
 
     fun jetzt() = System.currentTimeMillis() + versatzMs
 
@@ -39,7 +48,8 @@ object ZeitAbgleich {
     fun abgleichen(c: Context, server: String) {
         if (server.isEmpty() || !SERVER.matches(server)) return
         try {
-            val v = versatzVon(server)
+            val v = (listOf(server) + if (server == STANDARD) ERSATZ else emptyList()).firstNotNullOfOrNull { runCatching { versatzVon(it) }.getOrNull() }
+                ?: throw IllegalStateException("keine Antwort")
             // Unter einer Sekunde: nichts korrigieren (Netzlaufzeit), sonst springt die Uhr ohne Grund
             versatzMs = if (kotlin.math.abs(v) < 1000L) 0L else v
             fehler = null
@@ -50,7 +60,13 @@ object ZeitAbgleich {
         if (darfSystem(c)) systemGesetzt = try {
             val cr = c.contentResolver
             if (Settings.Global.getString(cr, "ntp_server") != server) Settings.Global.putString(cr, "ntp_server", server)
+            val prefs = c.getSharedPreferences("zeit", Context.MODE_PRIVATE)
+            if (System.currentTimeMillis() - prefs.getLong("gestellt", 0L) > TAG_MS || versatzMs != 0L) {
+                Settings.Global.putInt(cr, Settings.Global.AUTO_TIME, 0)
+                prefs.edit().putLong("gestellt", System.currentTimeMillis()).apply()
+            }
             if (Settings.Global.getInt(cr, Settings.Global.AUTO_TIME, 0) != 1) Settings.Global.putInt(cr, Settings.Global.AUTO_TIME, 1)
+            gestellt = prefs.getLong("gestellt", 0L)
             true
         } catch (_: Exception) { false }
     }

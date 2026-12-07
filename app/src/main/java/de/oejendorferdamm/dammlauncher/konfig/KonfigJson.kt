@@ -380,7 +380,7 @@ object KonfigJson {
                 if (!StartQuelleEinstellung.ID.matches(id)) { w.add("startQuelle ungültig"); StartQuelleEinstellung() }
                 else StartQuelleEinstellung(id, q.optString("name").take(60), q.optInt("wartenSek", 30).coerceIn(StartQuelleEinstellung.WARTEN), q.optBoolean("aufSignal", true))
             } ?: StartQuelleEinstellung(),
-            zeitServer = if (!o.has("zeitServer")) de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.STANDARD else o.optString("zeitServer").trim().let { z ->
+            zeitServer = if (!o.has("zeitServer")) de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.STANDARD else o.optString("zeitServer").trim().let { if (it == de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.ALT) de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.STANDARD else it }.let { z ->
                 if (z.isEmpty() || de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.SERVER.matches(z)) z else { w.add("zeitServer ungültig"); de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich.STANDARD }
             },
             minimal = o.optJSONObject("minimal")?.let { m -> Minimal(m.optBoolean("an", false), appsAus(m.optJSONArray("quelle"), "minimal.quelle", 1).firstOrNull(), m.optBoolean("leicht", false)) } ?: Minimal(),

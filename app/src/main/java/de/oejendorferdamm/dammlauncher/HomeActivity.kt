@@ -2130,7 +2130,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         }
     }
 
-    /** Uhrzeit mit dem Zeitserver abgleichen – beim Start und dann höchstens alle 6 Stunden. */
+    /** Uhrzeit mit dem Zeitserver abgleichen – beim Start und dann höchstens alle 6 Stunden (Systemuhr stellen: einmal am Tag). */
     internal fun zeitPruefen(erzwingen: Boolean = false) {
         val server = KonfigSpeicher.konfig.zeitServer
         if (server.isEmpty()) return

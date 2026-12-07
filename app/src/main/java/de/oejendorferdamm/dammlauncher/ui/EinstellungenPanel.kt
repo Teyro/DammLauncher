@@ -333,7 +333,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
     private fun teilUhrzeit(k: Konfig) {
         abschnitt("Uhrzeit (Zeitserver)")
         val z = de.oejendorferdamm.dammlauncher.pflege.ZeitAbgleich
-        add(text(c, "Standard ist der Zeitserver der PTB (amtliche Zeit in Deutschland). Leer = aus. Gilt mit der Vorlage für alle Boards.", 21, Farben.TEXT2))
+        add(text(c, "Standard ist ${z.STANDARD} (fester Zeitserver in Deutschland, ntp2/ntp3 als Ersatz). Abgleich beim Start und alle 6 Stunden, die Systemuhr wird einmal am Tag neu gestellt. Leer = aus. Gilt mit der Vorlage für alle Boards.", 21, Farben.TEXT2))
         val feld = eingabe(c, "Zeitserver, z. B. ${z.STANDARD}", k.zeitServer)
         feld.imeOptions = feld.imeOptions or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         add(feld, 10)
@@ -341,7 +341,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             val s = feld.text.toString().trim()
             if (s.isNotEmpty() && !z.SERVER.matches(s)) a.meldung("Das ist kein gültiger Servername.")
             else { aendere { it.copy(zeitServer = s) }; a.zeitJetzt(); aufbauen() }
-        }, knopf(c, "PTB") { aendere { it.copy(zeitServer = z.STANDARD) }; a.zeitJetzt(); aufbauen() }, knopf(c, "Jetzt abgleichen") { a.zeitJetzt() })
+        }, knopf(c, "Standard") { aendere { it.copy(zeitServer = z.STANDARD) }; a.zeitJetzt(); aufbauen() }, knopf(c, "Jetzt abgleichen") { a.zeitJetzt() })
         val stand = when {
             k.zeitServer.isEmpty() -> "Aus."
             z.zuletzt == 0L -> "Noch nicht abgeglichen."
@@ -350,7 +350,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             else -> "Board-Uhr geht " + (if (z.versatzMs > 0) "nach" else "vor") + " um " + dauer(kotlin.math.abs(z.versatzMs)) + " – die Uhren des Launchers zeigen die richtige Zeit."
         }
         add(text(c, stand, 22, if (z.fehler != null) Farben.ROT else Farben.TEXT), 10)
-        add(text(c, if (z.darfSystem(c)) (if (z.systemGesetzt) "Systemzeit: Zeitserver eingestellt, „Uhrzeit automatisch“ an." else "Systemzeit: wird beim nächsten Abgleich eingestellt.")
+        add(text(c, if (z.darfSystem(c)) (if (z.systemGesetzt) "Systemzeit: Zeitserver eingestellt, „Uhrzeit automatisch“ an" + (if (z.gestellt > 0) ", zuletzt gestellt " + java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY).format(java.util.Date(z.gestellt)) else "") + "." else "Systemzeit: wird beim nächsten Abgleich eingestellt.")
             else "Damit auch die Systemuhr (alle Apps) stimmt, braucht DammLauncher einmal eine Erlaubnis – per USB-Debugging: adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS (oder über die Geräteverwaltung).", 21, Farben.TEXT2), 6)
     }
 
