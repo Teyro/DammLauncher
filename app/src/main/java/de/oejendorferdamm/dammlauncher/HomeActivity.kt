@@ -534,6 +534,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (BuildConfig.DEBUG) intent?.getStringExtra("mitteilung_test")?.let { art ->
             de.oejendorferdamm.dammlauncher.mitteilung.Mitteilungen.testSetzen(this, art == "wichtig", if (art == "wichtig") 20 else 120)
             de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
+            de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.neu()
         }
         raster.abbrechen()
         fenster.toList().forEach { it.schliessen() }

@@ -61,6 +61,7 @@ class MitteilungDienst : Service() {
         }
         Mitteilungen.init(this)
         laufend = true
+        dienst = this
         haupt.removeCallbacks(takt)
         haupt.post(takt)
         return START_STICKY
@@ -71,6 +72,7 @@ class MitteilungDienst : Service() {
         weg()
         netz.shutdownNow()
         laufend = false
+        if (dienst === this) dienst = null
         super.onDestroy()
     }
 
@@ -160,10 +162,15 @@ class MitteilungDienst : Service() {
     companion object {
         private const val KANAL = "mitteilungen"
         @Volatile private var laufend = false
+        @Volatile private var dienst: MitteilungDienst? = null
+
+        /** Läuft der Dienst schon: gleich neu prüfen (sonst erst im nächsten 15-s-Takt) */
+        fun neu() { dienst?.let { d -> d.haupt.post { d.gezeigt = null; d.pruefen() } } }
 
         /** Starten, falls nicht schon da (braucht „über anderen Apps einblenden“) */
         fun starten(c: Context) {
-            if (laufend || !Settings.canDrawOverlays(c)) return
+            if (laufend) return
+            if (!Settings.canDrawOverlays(c)) return
             try { c.startForegroundService(Intent(c, MitteilungDienst::class.java)) } catch (_: Exception) { /* aus dem Hintergrund verboten – beim nächsten Öffnen */ }
         }
     }

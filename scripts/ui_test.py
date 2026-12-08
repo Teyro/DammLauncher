@@ -215,7 +215,7 @@ def main():
     adb("shell", "am", "start", "-n", f"{PAKET}/.HomeActivity", "--es", "mitteilung_test", "normal")
     time.sleep(5)
     screenshot("70_mitteilung.png")
-    tippe("OK")
+    tap(int(w * 0.844), int(h * 0.80))  # „OK“ – das Fenster über allem sieht uiautomator nicht
     time.sleep(2)
     screenshot("70b_mitteilung_weg.png")
     adb("shell", "am", "start", "-n", f"{PAKET}/.HomeActivity", "--es", "mitteilung_test", "wichtig")
