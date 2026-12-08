@@ -27,7 +27,7 @@ import java.util.Locale
 /** Name einer App für die Statistik (fehlt sie inzwischen: Paketname) */
 fun appName(c: Context, paket: String): String = try {
     c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(paket, 0)).toString()
-} catch (_: Exception) { paket }
+} catch (_: Exception) { de.oejendorferdamm.dammlauncher.ui.AppNamen.raten(paket) }   // deinstalliert: „de.westermann.anton“ → „Anton“
 
 /** Statistik-Fenster: 7 oder 14 Tage, Kennzahlen, Zeit je App, Tagesverlauf, ein Tag im Detail, Export. */
 internal fun HomeActivity.nutzungZeigen(anzahl: Int = 7, tagIndex: Int = 0) {

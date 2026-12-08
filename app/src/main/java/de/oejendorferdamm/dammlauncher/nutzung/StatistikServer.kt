@@ -119,15 +119,20 @@ object StatistikServer {
         return try {
             val dav = if (schule != null) WebDav(schule.dav, schule.benutzer, schule.passwort) else WebDav(adresse, z!!.first, z.second)
             val ordner = if (schule != null) schulOrdner(schule) else boardOrdner()
-            dav.ordner(ordner)
-            // Bericht (.odt) nur einmal am Tag – stündlich reichen Rohdaten und Zusammenfassung für den Viewer
-            if (letzterTag != heute()) dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
-            dav.putAtomar("$ordner/nutzung.csv", csv(c, tage).toByteArray(Charsets.UTF_8), "text/csv")
-            dav.putAtomar("$ordner/nutzung.json", json(c, tage).toString(1).toByteArray(Charsets.UTF_8), "application/json")
+            hochladenNach(c, dav, ordner, tage, mitBericht = letzterTag != heute())
             letzterTag = heute()
             "Hochgeladen ${SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN).format(Date())} nach „$ordner“ (.csv, .json; .odt täglich).".also { meldung = it }
         } catch (e: Exception) {
             "Hochladen fehlgeschlagen: ${e.message}".also { meldung = it }
         }
+    }
+
+    /** Die drei Dateien in [ordner] legen (auch für den Test mit echtem Zugang); [mitBericht] = .odt dazu */
+    fun hochladenNach(c: Context, dav: WebDav, ordner: String, tage: Int = 14, mitBericht: Boolean = true) {
+        dav.ordner(ordner)
+        // Bericht (.odt) nur einmal am Tag – stündlich reichen Rohdaten und Zusammenfassung für den Viewer
+        if (mitBericht) dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
+        dav.putAtomar("$ordner/nutzung.csv", csv(c, tage).toByteArray(Charsets.UTF_8), "text/csv")
+        dav.putAtomar("$ordner/nutzung.json", json(c, tage).toString(1).toByteArray(Charsets.UTF_8), "application/json")
     }
 }
