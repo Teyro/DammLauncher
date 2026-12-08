@@ -51,6 +51,8 @@ class MitteilungDienst : Service() {
         }
     }
 
+    private val genau = Runnable { pruefen() }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -69,6 +71,7 @@ class MitteilungDienst : Service() {
 
     override fun onDestroy() {
         haupt.removeCallbacks(takt)
+        haupt.removeCallbacks(genau)
         weg()
         getSystemService(NotificationManager::class.java)?.let { nm -> gemeldet.values.forEach(nm::cancel) }
         netz.shutdownNow()
@@ -128,7 +131,12 @@ class MitteilungDienst : Service() {
         val l = alle.filter { it.id !in gemeldet }
         val m = l.firstOrNull()
         val schluessel = m?.let { "${it.id}|${l.size}|${it.bis}" }
-        if (schluessel == gezeigt) return
+        // genau zum nächsten Beginn/Ende noch einmal prüfen (nicht erst im 15-s-Takt)
+        haupt.removeCallbacks(genau)
+        Mitteilungen.naechsteAenderung(Mitteilungen.liste(), System.currentTimeMillis(), Mitteilungen.haus, Mitteilungen.ordner)
+            ?.let { haupt.postDelayed(genau, maxOf(200L, it - System.currentTimeMillis() + 300L)) }
+        // nichts mehr als Fenster: altes Fenster immer wegnehmen (auch wenn „gezeigt“ gerade zurückgesetzt wurde)
+        if (schluessel != null && schluessel == gezeigt && fenster != null) return
         weg()
         if (m == null || !Settings.canDrawOverlays(this)) return
         zeigen(m, l.size)
