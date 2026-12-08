@@ -451,6 +451,8 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             netz.execute { if (stundenplanLaden()) haupt.post { kachelnNeu() } }
         }
         if (Status.faellig()) netz.execute { Status.senden(this) }
+        // Klasse, Haus und Schul-Ordner-Passwort von DammTable – wie DammBoard, nichts eintragen (höchstens alle 30 min)
+        netz.execute { if (de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.automatik(applicationContext)) haupt.post { kachelnNeu(); panel?.aufbauen() } }
         // Nutzungsstatistik in die Schul-Nextcloud: gleich nach dem Start, dann stündlich
         // faellig fragt einmal pro Stunde DammTable (ContentProvider, ggf. mit Nachladen) – nicht auf dem Hauptthread
         if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an) netz.execute {

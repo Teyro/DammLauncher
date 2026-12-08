@@ -59,9 +59,37 @@ object SchulZugang {
         else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse, passend?.optString("name").orEmpty())   // fremdes Haus: Name leer → Statistik „Ohne Haus“
     } catch (_: Exception) { null }
 
-    fun lese(context: Context): Zugang? = try {
+    /** Rohe Antwort von DammTable; null = DammTable fehlt, ist zu alt oder anders signiert */
+    private fun roh(context: Context): String? = try {
         context.contentResolver.query(android.net.Uri.parse("content://de.oejendorferdamm.dammtable.stundenplan/zugaenge"), null, null, null, null)?.use { c ->
-            if (c.moveToFirst()) aus(c.getString(0), de.oejendorferdamm.dammlauncher.konfig.Geraet.klasse) else null
+            if (c.moveToFirst()) c.getString(0) else null
         }
-    } catch (_: Exception) { null } // DammTable fehlt, ist zu alt oder anders signiert
+    } catch (_: Exception) { null }
+
+    fun lese(context: Context): Zugang? = roh(context)?.let { aus(it, de.oejendorferdamm.dammlauncher.konfig.Geraet.klasse) }
+
+    /** Klasse und Schul-Ordner-Passwort aus der Antwort von DammTable (leer = nicht gesetzt) */
+    fun automatikWerte(json: String): Pair<String, String> = try {
+        JSONObject(json).let { it.optString("klasse").trim().take(20) to it.optString("schulOrdner").trim() }
+    } catch (_: Exception) { "" to "" }
+
+    @Volatile private var letzteAutomatik = 0L
+
+    /**
+     * Wie DammBoard: alles von DammTable übernehmen, nichts am Board eintragen – Klasse (DammTable ist maßgeblich),
+     * Haus ergibt sich daraus ([aus]), Schul-Ordner-Passwort für Vorlagen und Fotos. Höchstens alle 30 Minuten.
+     * Gibt true zurück, wenn sich die Klasse geändert hat (Kacheln neu zeichnen).
+     */
+    fun automatik(context: Context): Boolean {
+        val jetzt = System.currentTimeMillis()
+        if (jetzt - letzteAutomatik < 30 * 60_000L) return false
+        letzteAutomatik = jetzt
+        val (klasse, ordner) = automatikWerte(roh(context) ?: return false)
+        val g = de.oejendorferdamm.dammlauncher.konfig.Geraet
+        if (ordner.isNotEmpty() && de.oejendorferdamm.dammlauncher.sicherheit.Tresor.entschluessle(g.schulPasswortVerschluesselt) != ordner)
+            de.oejendorferdamm.dammlauncher.sicherheit.Tresor.verschluessle(ordner)?.let { g.schulPasswortVerschluesselt = it }
+        if (klasse.isEmpty() || klasse.equals(g.klasse, ignoreCase = true)) return false
+        g.klasse = klasse
+        return true
+    }
 }

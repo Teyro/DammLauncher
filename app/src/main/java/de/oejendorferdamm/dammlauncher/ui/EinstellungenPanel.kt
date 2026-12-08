@@ -561,6 +561,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
     private fun teilAbwesenheiten(k: Konfig) {
         abschnitt("Abwesenheiten")
         add(text(c, "Klasse dieses Boards: " + Geraet.klasse.ifBlank { "noch keine" } +
+            "\nKommt automatisch aus DammTable (wie bei DammBoard) – Haus und Zugänge ergeben sich daraus. Von Hand nur ohne DammTable." +
             "\nDie Kachel „Heute fehlen …“ zeigt nur die Zahl – die Kinder raten, wer fehlt.", 24, Farben.TEXT2))
         if (Geraet.klasse.isNotBlank()) add(text(c, "Jetzt: " + Abwesenheit.anzeige(Geraet.klasse).let { "${it.gross} ${it.unten}" }, 22, Farben.TEXT2), 6)
         knoepfe(knopf(c, "Klasse wählen …") { a.klasseEinstellen() })

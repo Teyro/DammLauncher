@@ -36,4 +36,10 @@ class SchulZugangTest {
         // Haus ohne Namen: nach Jahrgang
         assertEquals("Statistik/Jahrgang 4/B", de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.schulOrdner(SchulZugang.aus(json("4a"))!!, "B"))
     }
+
+    @Test
+    fun automatikWerte() {
+        assertEquals("2b" to "geheim", SchulZugang.automatikWerte("""{"klasse":" 2b ","nextcloud":{},"schulOrdner":"geheim"}"""))
+        assertEquals("" to "", SchulZugang.automatikWerte("kaputt"))
+    }
 }
