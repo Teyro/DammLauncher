@@ -130,27 +130,15 @@ class WebDav(basis: String, benutzer: String, passwort: String) {
         var bisher = ""
         for (teil in pfad.split('/').filter { it.isNotEmpty() }) {
             bisher = if (bisher.isEmpty()) teil else "$bisher/$teil"
-            val c = oeffne("$bisher/", "MKCOL")
-            try {
-                val code = pruefeCode(c)
-                if (code !in 200..299 && code != 405 && code != 301) throw IOException("Ordner „$bisher“ lässt sich nicht anlegen (HTTP $code).")
-            } finally {
-                c.disconnect()
-            }
+            val code = roh("MKCOL", "$bisher/").first
+            if (code !in 200..299 && code != 405 && code != 301) throw IOException("Ordner „$bisher“ lässt sich nicht anlegen (HTTP $code).")
         }
     }
 
     /** Umbenennen auf dem Server (ersetzt das Ziel) – macht das Hochladen atomar. */
     fun verschiebe(von: String, nach: String) {
-        val c = oeffne(von, "MOVE")
-        try {
-            c.setRequestProperty("Destination", url(nach))
-            c.setRequestProperty("Overwrite", "T")
-            val code = pruefeCode(c)
-            if (code !in 200..299) throw IOException("Umbenennen fehlgeschlagen (HTTP $code).")
-        } finally {
-            c.disconnect()
-        }
+        val code = roh("MOVE", von, mapOf("Destination" to url(nach), "Overwrite" to "T")).first
+        if (code !in 200..299) throw IOException("Umbenennen fehlgeschlagen (HTTP $code).")
     }
 
     /** Hochladen erst als .tmp, dann umbenennen: andere Geräte sehen nie eine halbe Datei. */
@@ -162,42 +150,75 @@ class WebDav(basis: String, benutzer: String, passwort: String) {
 
     /** Gibt es den Pfad? */
     fun gibtEs(pfad: String): Boolean {
-        val c = oeffne(pfad, "PROPFIND")
-        try {
-            c.setRequestProperty("Depth", "0")
-            val code = pruefeCode(c)
-            return code == 207 || code in 200..299
-        } finally {
-            c.disconnect()
-        }
+        val code = roh("PROPFIND", pfad, mapOf("Depth" to "0")).first
+        return code == 207 || code in 200..299
     }
 
     /** Dateinamen in einem Ordner (PROPFIND, Tiefe 1); fehlt der Ordner, eine leere Liste. */
     fun liste(pfad: String): List<String> {
-        val c = oeffne(pfad.trimEnd('/') + "/", "PROPFIND")
-        try {
-            c.setRequestProperty("Depth", "1")
-            val code = pruefeCode(c)
-            if (code == 404) return emptyList()
-            if (code != 207 && code !in 200..299) throw IOException("Ordner lässt sich nicht lesen (HTTP $code).")
-            val text = c.inputStream.use { ein ->
-                val aus = ByteArrayOutputStream()
-                val puffer = ByteArray(16 * 1024)
-                while (true) {
-                    val n = ein.read(puffer)
-                    if (n < 0) break
-                    aus.write(puffer, 0, n)
-                    if (aus.size() > 2 * 1024 * 1024) throw IOException("Antwort zu groß.")
-                }
-                aus.toString("UTF-8")
+        val (code, daten) = roh("PROPFIND", pfad.trimEnd('/') + "/", mapOf("Depth" to "1"))
+        if (code == 404) return emptyList()
+        if (code != 207 && code !in 200..299) throw IOException("Ordner lässt sich nicht lesen (HTTP $code).")
+        return namenAus(String(daten, Charsets.UTF_8))
+    }
+
+    /**
+     * WebDAV-Methoden (MKCOL, MOVE, PROPFIND) direkt über TLS: Androids HttpURLConnection schickt sie trotz des
+     * Reflection-Kniffs als GET (die Methode landet nur in der Hülle, nicht in der eigentlichen Verbindung) –
+     * MKCOL gab so 404, MOVE tat nichts. Zertifikat und Rechnername prüft das System wie sonst auch.
+     */
+    private fun roh(methode: String, pfad: String, kopf: Map<String, String> = emptyMap(), max: Int = 2 * 1024 * 1024): Pair<Int, ByteArray> {
+        val u = URL(url(pfad))
+        val port = if (u.port > 0) u.port else u.defaultPort
+        val roh = java.net.Socket().apply { connect(java.net.InetSocketAddress(u.host, port), 15_000); soTimeout = 30_000 }
+        val s: java.net.Socket = if (u.protocol == "https") {
+            val t = (javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory).createSocket(roh, u.host, port, true) as javax.net.ssl.SSLSocket
+            t.startHandshake()
+            if (!javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(u.host, t.session)) { t.close(); throw IOException("Zertifikat passt nicht zu ${u.host}.") }
+            t
+        } else roh
+        s.use {
+            val anfrage = StringBuilder("$methode ${u.file} HTTP/1.1\r\n")
+                .append("Host: ${u.host}${if (u.port > 0) ":${u.port}" else ""}\r\n").append("Authorization: $auth\r\n")
+                .append("User-Agent: DammLauncher\r\nContent-Length: 0\r\nConnection: close\r\n")
+            kopf.forEach { (k, v) -> anfrage.append("$k: $v\r\n") }
+            it.getOutputStream().apply { write(anfrage.append("\r\n").toString().toByteArray(Charsets.UTF_8)); flush() }
+            val aus = ByteArrayOutputStream()
+            val puffer = ByteArray(16 * 1024)
+            it.getInputStream().let { ein -> while (true) { val n = ein.read(puffer); if (n < 0) break; aus.write(puffer, 0, n); if (aus.size() > max) throw IOException("Antwort zu groß.") } }
+            val (code, daten) = antwortLesen(aus.toByteArray())
+            when {
+                code in 300..399 -> throw IOException("Server leitet weiter – Adresse prüfen (HTTP $code).")
+                code == 401 -> throw IOException("Anmeldung abgelehnt – Benutzername/Passwort prüfen.")
+                code == 403 -> throw IOException("Keine Berechtigung für diesen Ordner.")
             }
-            return namenAus(text)
-        } finally {
-            c.disconnect()
+            return code to daten
         }
     }
 
     companion object {
+        /** HTTP/1.1-Antwort → (Code, Inhalt); versteht „Transfer-Encoding: chunked“ */
+        fun antwortLesen(b: ByteArray): Pair<Int, ByteArray> {
+            val text = String(b, Charsets.ISO_8859_1)
+            val ende = text.indexOf("\r\n\r\n").takeIf { it >= 0 } ?: throw IOException("Antwort unvollständig.")
+            val kopf = text.substring(0, ende)
+            val code = kopf.substringBefore("\r\n").split(' ').getOrNull(1)?.toIntOrNull() ?: throw IOException("Antwort unverständlich.")
+            var rest = text.substring(ende + 4)
+            if (Regex("(?im)^transfer-encoding:\\s*chunked").containsMatchIn(kopf)) {
+                val aus = StringBuilder()
+                while (true) {
+                    val zeile = rest.substringBefore("\r\n")
+                    val n = zeile.substringBefore(';').trim().toIntOrNull(16) ?: break
+                    if (n == 0) break
+                    rest = rest.substring(zeile.length + 2)
+                    aus.append(rest, 0, minOf(n, rest.length))
+                    rest = if (rest.length >= n + 2) rest.substring(n + 2) else ""
+                }
+                rest = aus.toString()
+            }
+            return code to rest.toByteArray(Charsets.ISO_8859_1)
+        }
+
         /** Dateinamen aus einer PROPFIND-Antwort (Ordner selbst und Unterordner nicht). */
         fun namenAus(xml: String): List<String> = Regex("<(?:[A-Za-z0-9]+:)?href>([^<]+)</(?:[A-Za-z0-9]+:)?href>", RegexOption.IGNORE_CASE)
             .findAll(xml).map { it.groupValues[1].trim() }

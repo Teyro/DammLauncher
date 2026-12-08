@@ -715,7 +715,18 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         sv.init(c)
         if (de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.lese(c) != null) {
             add(schalter(c, "Statistik in die Schul-Nextcloud (stündlich und nach jedem Start, Ordner „Statistik“ je Haus und Board)", sv.schulNextcloud) { sv.schulNextcloud = it }, 8)
-            add(text(c, "Für die Schulleitung: welche Apps wie oft und wie lange laufen. Es werden nur Apps und Zeiten dieses Boards übertragen, keine Inhalte. Ein eigener Webserver unten geht vor.", 21, Farben.TEXT2), 18)
+            add(text(c, "Für die Schulleitung: welche Apps wie oft und wie lange laufen. Es werden nur Apps und Zeiten dieses Boards übertragen, keine Inhalte. Zugang kommt automatisch aus DammTable – nichts eintragen.", 21, Farben.TEXT2), 8)
+            if (sv.meldung.isNotEmpty()) add(text(c, sv.meldung, 20, Farben.TEXT2), 6)
+            knoepfe(knopf(c, "Jetzt hochladen", haupt = true) {
+                a.meldung("Lädt hoch …")
+                Thread {
+                    val t = sv.hochladen(c)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { a.meldung(t); aufbauen() }
+                }.start()
+            })
+            // eigener Webserver nur, wenn schon einer eingetragen war – sonst bleibt die Seite frei von Feldern
+            if (!sv.eingerichtet()) return
+            add(text(c, "Eigener Webserver (geht vor):", 22, Farben.TEXT2), 18)
         }
         add(text(c, "Auf einen Webserver (WebDAV, z. B. Nextcloud oder IServ): je Board ein Ordner mit dem Bericht (.odt), den Rohdaten (.csv) und einer Zusammenfassung (.json).", 21, Farben.TEXT2), 18)
         val adresse = eingabe(c, "https://cloud.schule.de/remote.php/dav/files/statistik/Boards", sv.adresse)
