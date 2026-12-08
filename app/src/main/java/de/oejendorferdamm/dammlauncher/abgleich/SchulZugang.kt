@@ -36,26 +36,32 @@ object SchulZugang {
         return "$s/remote.php/dav/files/" + java.net.URLEncoder.encode(benutzer.trim(), "UTF-8").replace("+", "%20")
     }
 
-    /** Antwort von DammTable (/zugaenge) → Zugang; Passwort des Hauses nach Jahrgang der Klasse */
-    fun aus(json: String): Zugang? = try {
+    /**
+     * Antwort von DammTable (/zugaenge) → Zugang; Passwort des Hauses nach Jahrgang der Klasse.
+     * Ohne Klasse (in DammTable nicht gewählt) gilt die Klasse des Launchers [ersatzKlasse]; passt kein Haus,
+     * nimmt das Board den ersten Haus-Zugang – Statistik und Online-Meldung laufen so auf jedem Board ohne Eintragen.
+     */
+    fun aus(json: String, ersatzKlasse: String = ""): Zugang? = try {
         val o = JSONObject(json)
         val nc = o.optJSONObject("nextcloud")
-        val klasse = o.optString("klasse").trim().lowercase()
+        val klasse = o.optString("klasse").trim().lowercase().ifBlank { ersatzKlasse.trim().lowercase() }
         val stufe = stufe(klasse)
         val haeuser = nc?.optJSONArray("haeuser")
-        val haus = (0 until (haeuser?.length() ?: 0)).map { haeuser!!.getJSONObject(it) }.firstOrNull { h ->
+        val alle = (0 until (haeuser?.length() ?: 0)).map { haeuser!!.getJSONObject(it) }.filter { it.optString("passwort").isNotBlank() }
+        val passend = alle.firstOrNull { h ->
             val j = h.optJSONArray("jahrgaenge"); stufe != null && (0 until (j?.length() ?: 0)).any { j!!.optInt(it, -1) == stufe }
         }
+        val haus = passend ?: alle.firstOrNull()
         val passwort = haus?.optString("passwort").orEmpty()
         val server = nc?.optString("server").orEmpty()
         val benutzer = nc?.optString("benutzer").orEmpty()
-        if (server.isBlank() || benutzer.isBlank() || passwort.isBlank() || klasse.isBlank()) null
-        else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse, haus?.optString("name").orEmpty())
+        if (server.isBlank() || benutzer.isBlank() || passwort.isBlank()) null
+        else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse, passend?.optString("name").orEmpty())   // fremdes Haus: Name leer → Statistik „Ohne Haus“
     } catch (_: Exception) { null }
 
     fun lese(context: Context): Zugang? = try {
         context.contentResolver.query(android.net.Uri.parse("content://de.oejendorferdamm.dammtable.stundenplan/zugaenge"), null, null, null, null)?.use { c ->
-            if (c.moveToFirst()) aus(c.getString(0)) else null
+            if (c.moveToFirst()) aus(c.getString(0), de.oejendorferdamm.dammlauncher.konfig.Geraet.klasse) else null
         }
     } catch (_: Exception) { null } // DammTable fehlt, ist zu alt oder anders signiert
 }

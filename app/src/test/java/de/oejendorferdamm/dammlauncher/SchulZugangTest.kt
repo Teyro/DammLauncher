@@ -18,7 +18,13 @@ class SchulZugangTest {
         val v = SchulZugang.aus(json("VSK 1"))!!
         assertEquals("p0", v.passwort) // Vorschule, nicht Jahrgang 1
         assertEquals("DammLauncher/Vorschule", SchulZugang.jahrgangOrdner(v.klasse))
-        assertNull(SchulZugang.aus(json("3a"))) // kein Haus für Jahrgang 3
+        // kein Haus für Jahrgang 3 bzw. gar keine Klasse: trotzdem ein Zugang (erster Haus-Zugang), Statistik ohne Hausnamen
+        assertEquals("p4", SchulZugang.aus(json("3a"))!!.passwort)
+        val ohne = SchulZugang.aus(json(""))!!
+        assertEquals("", ohne.haus)
+        assertEquals(listOf("DammLauncher/Alle"), SchulZugang.ordner(ohne))
+        assertEquals("Statistik/Ohne Haus/B", de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.schulOrdner(ohne, "B"))
+        assertEquals("p12", SchulZugang.aus(json(""), ersatzKlasse = "1c")!!.passwort)   // Klasse aus dem Launcher
         assertNull(SchulZugang.aus("kaputt"))
     }
 
