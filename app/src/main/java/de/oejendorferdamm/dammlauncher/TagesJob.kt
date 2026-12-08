@@ -58,6 +58,8 @@ class TagesJob : JobService() {
             de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.init(context)
             if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an && de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(context)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(context)
             if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(context)) de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(context)
+            // Mitteilungs-Dienst wieder anwerfen, falls das System ihn beendet hat (mit „über anderen Apps“ auch aus dem Hintergrund erlaubt)
+            de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(context)
         }
 
         @Synchronized

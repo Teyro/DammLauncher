@@ -30,6 +30,14 @@
     <uses-permission android:name="de.oejendorferdamm.dammtable.permission.STUNDENPLAN" />
     <queries>
         <provider android:authorities="de.oejendorferdamm.dammtable.stundenplan" />
+        <!-- Versionen der Damm-Apps fürs Dashboard (auch ohne Startsymbol, z. B. DammKeyboard) -->
+        <package android:name="de.oejendorferdamm.dammboard" />
+        <package android:name="de.oejendorferdamm.dammtable" />
+        <package android:name="de.oejendorferdamm.dammzeit" />
+        <package android:name="de.oejendorferdamm.dammzahlen" />
+        <package android:name="de.oejendorferdamm.dammblitz" />
+        <package android:name="de.oejendorferdamm.dammkeyboard" />
+        <package android:name="de.oejendorferdamm.dammapp" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -88,6 +96,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Wischgesten am Bildschirmrand, um aus anderen Apps zum Startbildschirm zurückzukehren" />
+        </service>
+
+        <service
+            android:name=".mitteilung.MitteilungDienst"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mitteilungen der Schule aus dem DammDashboard über anderen Apps anzeigen" />
         </service>
 
         <!-- Seitenleiste: „Zurück“ und „Übersicht“ (Bedienungshilfe, liest keine Inhalte; muss eingeschaltet werden) -->

@@ -100,6 +100,7 @@ object StatistikServer {
         val schule = SchulZugang.lese(c)
         return JSONObject().put("format", 2).put("board", Geraet.name).put("kennung", Geraet.kennung).put("version", BuildConfig.VERSION_NAME).put("erstellt", jetzt)
             .put("haus", schule?.haus.orEmpty()).put("klasse", schule?.klasse ?: Geraet.klasse)
+            .put("dammApps", dammApps(c))
             .put("tage", JSONArray().apply {
                 for (t in liste) put(JSONObject().put("datum", f.format(Date(t.beginn))).put("anMinuten", t.anMs / 60_000).put("appMinuten", t.appMs / 60_000)
                     .put("erstesAn", t.erstesAn ?: JSONObject.NULL).put("letztesAus", t.letztesAus ?: JSONObject.NULL)
@@ -107,6 +108,17 @@ object StatistikServer {
                     // je App: Paket, Name, Minuten und wie oft geöffnet – fürs Dashboard (meistgenutzte Apps, Häufigkeit)
                     .put("appListe", JSONArray().apply { t.apps.groupBy { it.paket }.forEach { (pk, s) -> put(JSONObject().put("paket", pk).put("name", appName(c, pk)).put("minuten", s.sumOf { it.dauer } / 60_000).put("starts", s.size)) } }))
             })
+    }
+
+    /** Installierte Damm-Apps mit Version – fürs Dashboard (Seite „Versionen“). Sichtbar über <queries> im Manifest. */
+    val DAMM_APPS = listOf("dammlauncher", "dammboard", "dammtable", "dammzeit", "dammzahlen", "dammblitz", "dammkeyboard", "dammapp").map { "de.oejendorferdamm.$it" }
+    fun dammApps(c: Context): JSONArray = JSONArray().apply {
+        val pm = c.packageManager
+        for (paket in DAMM_APPS) {
+            val info = try { pm.getPackageInfo(paket, 0) } catch (_: Exception) { continue }
+            val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+            put(JSONObject().put("paket", paket).put("name", appName(c, paket)).put("version", info.versionName ?: "").put("code", code))
+        }
     }
 
     /** Alles hochladen; gibt eine Meldung zurück (wirft nie) */

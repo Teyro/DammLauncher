@@ -458,6 +458,8 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an) netz.execute {
             if (de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(applicationContext)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext)
         }
+        // Mitteilungen aus dem Dashboard: eigener Dienst (zeigt sie über allen Apps, schaut alle 2 Minuten nach)
+        de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
         // App-Sperren der Schule: gleich nach dem Start, dann stündlich
         if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(this)) netz.execute { de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(applicationContext) }
         leistenSperren()
@@ -529,6 +531,10 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         super.onNewIntent(intent)
         // Testversion: Aquarium direkt öffnen (Bildschirmfotos)
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("aquarium_test", false) == true) { aquariumGefragt = true; haupt.postDelayed({ aquariumStarten() }, 800) }
+        if (BuildConfig.DEBUG) intent?.getStringExtra("mitteilung_test")?.let { art ->
+            de.oejendorferdamm.dammlauncher.mitteilung.Mitteilungen.testSetzen(this, art == "wichtig", if (art == "wichtig") 20 else 120)
+            de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
+        }
         raster.abbrechen()
         fenster.toList().forEach { it.schliessen() }
         uebersichtZu()

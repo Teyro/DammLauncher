@@ -210,6 +210,19 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1.5)
 
+    # Mitteilung aus dem Dashboard (Testeinstieg): normal mit OK, dann wichtig als Band oben
+    adb("shell", "appops", "set", PAKET, "SYSTEM_ALERT_WINDOW", "allow")
+    adb("shell", "am", "start", "-n", f"{PAKET}/.HomeActivity", "--es", "mitteilung_test", "normal")
+    time.sleep(5)
+    screenshot("70_mitteilung.png")
+    tippe("OK")
+    time.sleep(2)
+    screenshot("70b_mitteilung_weg.png")
+    adb("shell", "am", "start", "-n", f"{PAKET}/.HomeActivity", "--es", "mitteilung_test", "wichtig")
+    time.sleep(5)
+    screenshot("71_mitteilung_wichtig.png")
+    time.sleep(20)  # wichtige endet nach 20 s von selbst
+
 
     # Aus der Mitte nach oben wischen → Alle Apps
     adb("shell", "input", "swipe", str(w * 58 // 100), str(h * 70 // 100), str(w * 58 // 100), str(h * 25 // 100), "400")
