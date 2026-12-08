@@ -70,6 +70,7 @@ class MitteilungDienst : Service() {
     override fun onDestroy() {
         haupt.removeCallbacks(takt)
         weg()
+        getSystemService(NotificationManager::class.java)?.let { nm -> gemeldet.values.forEach(nm::cancel) }
         netz.shutdownNow()
         laufend = false
         if (dienst === this) dienst = null
@@ -82,9 +83,49 @@ class MitteilungDienst : Service() {
             .setContentTitle("Mitteilungen der Schule").setContentText("Zeigt Mitteilungen aus dem DammDashboard an.").setOngoing(true).build()
     }
 
-    /** Passende Mitteilung zeigen, beendete wegnehmen */
+    /** Systembenachrichtigungen erlaubt? (ab Android 13 nur mit Erlaubnis; Kanal nicht abgeschaltet) */
+    private fun benachrichtigenErlaubt(wichtig: Boolean): Boolean {
+        val nm = getSystemService(NotificationManager::class.java) ?: return false
+        if (!nm.areNotificationsEnabled()) return false
+        kanaele(nm)
+        return (nm.getNotificationChannel(if (wichtig) KANAL_WICHTIG else KANAL_NORMAL)?.importance ?: 0) != NotificationManager.IMPORTANCE_NONE
+    }
+
+    private fun kanaele(nm: NotificationManager) {
+        nm.createNotificationChannel(NotificationChannel(KANAL_WICHTIG, "Mitteilung – wichtig", NotificationManager.IMPORTANCE_HIGH).apply { description = "Wichtige Mitteilungen aus dem DammDashboard (mit Ton, oben eingeblendet)" })
+        nm.createNotificationChannel(NotificationChannel(KANAL_NORMAL, "Mitteilung – normal", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Mitteilungen aus dem DammDashboard" })
+    }
+
+    /** Als Benachrichtigung gezeigte Mitteilungen (id → Benachrichtigungs-Nummer) */
+    private val gemeldet = HashMap<String, Int>()
+
+    private fun melden(m: Mitteilungen.Mitteilung) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        val text = Html.fromHtml(m.html, Html.FROM_HTML_MODE_LEGACY)
+        val nr = 1000 + (m.id.hashCode() and 0xFFFF)
+        val b = Notification.Builder(this, if (m.wichtig) KANAL_WICHTIG else KANAL_NORMAL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(m.titel.ifBlank { if (m.wichtig) "Wichtige Mitteilung" else "Mitteilung" })
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setSubText(m.autor.ifBlank { null })
+            .setCategory(if (m.wichtig) Notification.CATEGORY_ALARM else Notification.CATEGORY_MESSAGE)
+            .setOngoing(m.wichtig) // wichtig: nicht wegwischbar, verschwindet am Ende von selbst
+            .setTimeoutAfter(maxOf(1_000L, m.bis - System.currentTimeMillis()))
+        if (m.wichtig) b.setColor(android.graphics.Color.parseColor("#E01E3C"))
+        try { nm.notify(nr, b.build()); gemeldet[m.id] = nr } catch (_: Exception) { /* dann beim nächsten Takt das Fenster */ }
+    }
+
+    /** Passende Mitteilungen zeigen (Benachrichtigung, sonst Fenster), beendete wegnehmen */
     private fun pruefen() {
-        val l = Mitteilungen.aktiv(Mitteilungen.liste(), System.currentTimeMillis(), Mitteilungen.haus, Mitteilungen.ordner, Mitteilungen.quittiert())
+        val alle = Mitteilungen.aktiv(Mitteilungen.liste(), System.currentTimeMillis(), Mitteilungen.haus, Mitteilungen.ordner, Mitteilungen.quittiert())
+        // Benachrichtigungen: neue melden, beendete/gelöschte zurücknehmen
+        val nm = getSystemService(NotificationManager::class.java)
+        val alsMeldung = alle.filter { !it.fenster && benachrichtigenErlaubt(it.wichtig) }
+        for ((id, nr) in gemeldet.toMap()) if (alsMeldung.none { it.id == id }) { nm?.cancel(nr); gemeldet.remove(id) }
+        alsMeldung.filter { it.id !in gemeldet }.forEach(::melden)
+        // Fenster: gewünscht oder als Rückfall, wenn Benachrichtigungen nicht gehen
+        val l = alle.filter { it.id !in gemeldet }
         val m = l.firstOrNull()
         val schluessel = m?.let { "${it.id}|${l.size}|${it.bis}" }
         if (schluessel == gezeigt) return
@@ -161,6 +202,8 @@ class MitteilungDienst : Service() {
 
     companion object {
         private const val KANAL = "mitteilungen"
+        private const val KANAL_WICHTIG = "mitteilung_wichtig"
+        private const val KANAL_NORMAL = "mitteilung_normal"
         @Volatile private var laufend = false
         @Volatile private var dienst: MitteilungDienst? = null
 
@@ -170,7 +213,8 @@ class MitteilungDienst : Service() {
         /** Starten, falls nicht schon da (braucht „über anderen Apps einblenden“) */
         fun starten(c: Context) {
             if (laufend) return
-            if (!Settings.canDrawOverlays(c)) return
+            // läuft mit Fenster-Erlaubnis oder mit Benachrichtigungen (eins von beiden reicht)
+            if (!Settings.canDrawOverlays(c) && c.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != true) return
             try { c.startForegroundService(Intent(c, MitteilungDienst::class.java)) } catch (_: Exception) { /* aus dem Hintergrund verboten – beim nächsten Öffnen */ }
         }
     }

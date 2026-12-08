@@ -222,6 +222,16 @@ def main():
     time.sleep(5)
     screenshot("71_mitteilung_wichtig.png")
     time.sleep(20)  # wichtige endet nach 20 s von selbst
+    # als Systembenachrichtigung (Standard), Benachrichtigungsleiste aufziehen
+    adb("shell", "pm", "grant", PAKET, "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "am", "start", "-n", f"{PAKET}/.HomeActivity", "--es", "mitteilung_test", "benachrichtigung")
+    time.sleep(4)
+    screenshot("72_mitteilung_benachrichtigung.png")
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(2)
+    screenshot("72b_mitteilung_leiste.png")
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(20)
 
 
     # Aus der Mitte nach oben wischen → Alle Apps

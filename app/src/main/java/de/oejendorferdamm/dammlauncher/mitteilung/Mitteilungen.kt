@@ -17,7 +17,8 @@ import org.json.JSONObject
  * Das Board schaut alle 2 Minuten nach und zeigt passende Mitteilungen über allem (MitteilungDienst).
  */
 object Mitteilungen {
-    data class Mitteilung(val id: String, val titel: String, val html: String, val von: Long, val bis: Long, val ziele: List<String>, val wichtig: Boolean, val autor: String)
+    /** [fenster] = großes Fenster über allem; sonst Systembenachrichtigung (Standard) – ohne Benachrichtigungen doch das Fenster */
+    data class Mitteilung(val id: String, val titel: String, val html: String, val von: Long, val bis: Long, val ziele: List<String>, val wichtig: Boolean, val autor: String, val fenster: Boolean = false)
 
     const val DATEI = "meldungen.json"
 
@@ -29,7 +30,7 @@ object Mitteilungen {
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val z = o.optJSONArray("ziele")
             val m = Mitteilung(o.optString("id"), o.optString("titel"), o.optString("html"), o.optLong("von"), o.optLong("bis"),
-                (0 until (z?.length() ?: 0)).map { z!!.optString(it) }, o.optBoolean("wichtig"), o.optString("autor"))
+                (0 until (z?.length() ?: 0)).map { z!!.optString(it) }, o.optBoolean("wichtig", true), o.optString("autor"), o.optString("art") == "fenster")
             m.takeIf { it.id.isNotBlank() && it.html.isNotBlank() && it.bis > it.von }
         }
     } catch (_: Exception) { null }
@@ -107,12 +108,12 @@ object Mitteilungen {
     }
 
     /** Nur Testversion (Bildschirmfotos): eine Beispiel-Mitteilung für alle, [sekunden] lang */
-    fun testSetzen(c: Context, wichtig: Boolean, sekunden: Int) {
+    fun testSetzen(c: Context, wichtig: Boolean, sekunden: Int, fenster: Boolean = true) {
         init(c)
         val jetzt = System.currentTimeMillis()
         val m = org.json.JSONObject().put("id", "test-$jetzt").put("titel", if (wichtig) "Feueralarm-Probe um 10:15" else "Heute Sportfest!")
             .put("html", if (wichtig) "<b>Bitte</b> beim Alarm ruhig zum <font color=\"#e01e3c\">Sammelplatz Schulhof</font> gehen." else "<h2>Treffen um 9:00 auf dem Sportplatz</h2><p>Bitte <b>Sportzeug</b> und <font color=\"#1e6fd9\">Trinkflasche</font> mitnehmen.</p><ul><li>Haus 1 und 2: Staffellauf</li><li>Haus 3 und 4: Weitsprung</li></ul>")
-            .put("von", jetzt - 1000).put("bis", jetzt + sekunden * 1000L).put("ziele", JSONArray().put("alle")).put("wichtig", wichtig).put("autor", "Schulleitung")
+            .put("von", jetzt - 1000).put("bis", jetzt + sekunden * 1000L).put("ziele", JSONArray().put("alle")).put("wichtig", wichtig).put("autor", "Schulleitung").put("art", if (fenster) "fenster" else "benachrichtigung")
         setze(org.json.JSONObject().put("format", 1).put("meldungen", JSONArray().put(m)).toString(), null)
         letzterAbruf = jetzt // nicht gleich von der (leeren) Nextcloud überschreiben lassen
     }

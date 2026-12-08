@@ -9,9 +9,9 @@ import org.junit.Test
 
 class MitteilungenTest {
     private val json = """{"format":1,"meldungen":[
-        {"id":"a","titel":"Alle","html":"<b>x</b>","von":100,"bis":200,"ziele":["alle"]},
+        {"id":"a","titel":"Alle","html":"<b>x</b>","von":100,"bis":200,"ziele":["alle"],"wichtig":false,"art":"fenster"},
         {"id":"b","html":"Haus 1","von":150,"bis":300,"ziele":["haus:Haus 1"],"wichtig":true},
-        {"id":"c","html":"Board 2a","von":100,"bis":400,"ziele":["board:Haus 2/Board 2a"]},
+        {"id":"c","html":"Board 2a","von":100,"bis":400,"ziele":["board:Haus 2/Board 2a"],"wichtig":false},
         {"id":"","html":"ohne id","von":1,"bis":2,"ziele":["alle"]},
         {"id":"d","html":"falsch herum","von":5,"bis":4,"ziele":["alle"]}]}"""
 
@@ -19,6 +19,9 @@ class MitteilungenTest {
         val l = Mitteilungen.ausJson(json)!!
         assertEquals(listOf("a", "b", "c"), l.map { it.id })
         assertTrue(l[1].wichtig)
+        assertTrue(l[0].fenster)
+        assertFalse(l[1].fenster) // ohne „art“: Systembenachrichtigung
+        assertTrue(Mitteilungen.ausJson("""{"meldungen":[{"id":"x","html":"y","von":1,"bis":2,"ziele":["alle"]}]}""")!![0].wichtig) // Standard: wichtig
         assertNull(Mitteilungen.ausJson("kaputt"))
         assertEquals(0, Mitteilungen.ausJson("{}")!!.size)
     }

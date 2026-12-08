@@ -13,6 +13,8 @@
 
     <!-- Wischgesten am Bildschirmrand auch über anderen Apps (schmale unsichtbare Leisten) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Mitteilungen aus dem DammDashboard als Systembenachrichtigung (ab Android 13 nachgefragt) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 

@@ -458,7 +458,13 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an) netz.execute {
             if (de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(applicationContext)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext)
         }
-        // Mitteilungen aus dem Dashboard: eigener Dienst (zeigt sie über allen Apps, schaut alle 2 Minuten nach)
+        // Mitteilungen aus dem Dashboard: eigener Dienst (Systembenachrichtigung, sonst Fenster über allen Apps; alle 2 Minuten)
+        // ab Android 13 einmal nach Benachrichtigungen fragen – ohne Erlaubnis bleibt das Fenster als Rückfall
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            && !getSharedPreferences("mitteilungen", MODE_PRIVATE).getBoolean("gefragt", false)) {
+            getSharedPreferences("mitteilungen", MODE_PRIVATE).edit().putBoolean("gefragt", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4801)
+        }
         de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
         // App-Sperren der Schule: gleich nach dem Start, dann stündlich
         if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(this)) netz.execute { de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(applicationContext) }
@@ -532,7 +538,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         // Testversion: Aquarium direkt öffnen (Bildschirmfotos)
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("aquarium_test", false) == true) { aquariumGefragt = true; haupt.postDelayed({ aquariumStarten() }, 800) }
         if (BuildConfig.DEBUG) intent?.getStringExtra("mitteilung_test")?.let { art ->
-            de.oejendorferdamm.dammlauncher.mitteilung.Mitteilungen.testSetzen(this, art == "wichtig", if (art == "wichtig") 20 else 120)
+            de.oejendorferdamm.dammlauncher.mitteilung.Mitteilungen.testSetzen(this, art != "normal", if (art == "normal") 120 else 20, fenster = art != "benachrichtigung")
             de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
             de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.neu()
         }
