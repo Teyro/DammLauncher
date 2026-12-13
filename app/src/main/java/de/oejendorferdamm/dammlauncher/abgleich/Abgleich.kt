@@ -102,7 +102,7 @@ object Abgleich {
             if (ziel.exists()) continue
             try {
                 val d = dav.get("$ordner/icons/$name", max = 4 * 1024 * 1024).daten
-                if (d != null && BitmapFactory.decodeByteArray(d, 0, d.size) != null) {
+                if (d != null && BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(d, 0, d.size, it) }.outWidth > 0) {
                     File(KonfigSpeicher.iconOrdner, "$name.tmp").apply { writeBytes(d) }.renameTo(ziel)
                 } else protokoll.add("Symbol $name fehlt")
             } catch (e: Exception) {

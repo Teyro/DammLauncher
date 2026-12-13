@@ -127,5 +127,13 @@
         <receiver
             android:name=".update.InstallErgebnis"
             android:exported="false" />
+        <!-- Nach dem eigenen Update gleich wieder den Startbildschirm zeigen -->
+        <receiver
+            android:name=".update.NachUpdate"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

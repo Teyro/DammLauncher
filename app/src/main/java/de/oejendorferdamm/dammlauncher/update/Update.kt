@@ -188,6 +188,7 @@ object Update {
     fun installieren(context: Context) {
         val apk = apkDatei(context)
         if (!signaturPasst(context, apk)) throw IOException("Update-Datei fehlt oder ist nicht korrekt signiert")
+        NachUpdate.eigenesUpdate(context)
         val installer = context.packageManager.packageInstaller
         val p = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)

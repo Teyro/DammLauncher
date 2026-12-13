@@ -372,6 +372,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             panel?.aufbauen()
         }
         vorne = true
+        de.oejendorferdamm.dammlauncher.update.NachUpdate.vorne(this, true)
         leisteAus()
         de.oejendorferdamm.dammlauncher.nutzung.Nutzung.launcherVorn()
         RandGesten.vorne(true)
@@ -516,6 +517,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
 
     override fun onPause() {
         vorne = false
+        de.oejendorferdamm.dammlauncher.update.NachUpdate.vorne(this, false)
         haupt.removeCallbacks(wartung)
         haupt.removeCallbacks(takt)
         schonerWeg()
@@ -1876,8 +1878,9 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             val bild = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.55f }
             ebene.addView(bild, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             arbeit.execute {
-                val b = try { BitmapFactory.decodeFile(foto.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 }) } catch (_: Throwable) { null }
-                haupt.post { if (schoner === ebene) bild.setImageBitmap(b) }
+                // in Bildschirmgröße (wie der Hintergrund) – nicht das ganze Foto im Speicher
+                val b = try { ladeHintergrund(foto) } catch (_: Throwable) { null }
+                haupt.post { if (schoner === ebene) bild.setImageBitmap(b) else b?.recycle() }
             }
         }
         val uhr = UhrAnsicht(this, transparent = true, stil = UhrStil())

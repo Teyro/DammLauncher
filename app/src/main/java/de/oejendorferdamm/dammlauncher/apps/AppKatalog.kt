@@ -200,7 +200,13 @@ object AppKatalog {
 
     private fun ladeDatei(f: File, g: Int): Bitmap? {
         if (!f.exists()) return null
-        val roh = BitmapFactory.decodeFile(f.absolutePath) ?: return null
+        // nur so groß laden wie nötig (ein Symbol kann ein großes Foto sein)
+        val masse = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, masse)
+        if (masse.outWidth <= 0 || masse.outHeight <= 0) return null
+        var probe = 1
+        while (masse.outWidth / (probe * 2) >= g && masse.outHeight / (probe * 2) >= g) probe *= 2
+        val roh = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = probe }) ?: return null
         if (roh.width == g && roh.height == g) return roh
         // Seitenverhältnis bleibt, in ein Quadrat eingepasst
         val b = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888)
