@@ -5,6 +5,7 @@ P=de.oejendorferdamm.dammlauncher
 vorne() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" | head -1; }
 adb install -r "$1" || exit 1
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true  # ab Android 13 – sonst liegt die Rückfrage über dem Launcher
 adb shell cmd package set-home-activity $P/.HomeActivity >/dev/null 2>&1 || true
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $P/.HomeActivity >/dev/null
 sleep 6
