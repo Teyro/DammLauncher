@@ -109,13 +109,15 @@ object DammUpdates {
         f.exists() && signaturPasst(c, f, p).also { if (!it) f.delete() }
     }
 
-    /** Prüfen und alle neuen Versionen schon laden (im Hintergrund); gibt eine kurze Meldung zurück */
-    @Synchronized
-    fun vorladen(c: Context): String {
+    private val ladeSperre = Any()
+
+    /** Prüfen und alle neuen Versionen schon laden (im Hintergrund); gibt eine kurze Meldung zurück.
+     *  Eigene Sperre: das Installieren (Hauptfaden) darf nie auf einen laufenden Download warten. */
+    fun vorladen(c: Context): String = synchronized(ladeSperre) {
         val neu = pruefen(c).filter { it.neu != null }
-        if (neu.isEmpty()) return "Alle Damm-Apps sind aktuell.".also { meldung = it }
+        if (neu.isEmpty()) return@synchronized "Alle Damm-Apps sind aktuell.".also { meldung = it }
         val fehler = neu.mapNotNull { s -> if (datei(c, s.app.paket).exists() && signaturPasst(c, datei(c, s.app.paket), s.app.paket)) null else laden(c, s) }
-        return (if (fehler.isEmpty()) "Bereit: " + neu.joinToString { "${it.app.name} ${it.neu}" } else fehler.joinToString("\n")).also { meldung = it }
+        (if (fehler.isEmpty()) "Bereit: " + neu.joinToString { "${it.app.name} ${it.neu}" } else fehler.joinToString("\n")).also { meldung = it }
     }
 
     // ---- Installieren: eine App nach der anderen (InstallErgebnis meldet, dann kommt die nächste)
