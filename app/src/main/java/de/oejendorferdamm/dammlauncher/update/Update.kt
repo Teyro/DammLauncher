@@ -212,17 +212,27 @@ object Update {
     }
 }
 
-/** Antwort des PackageInstallers – nicht exportiert, kommt nur über das eigene PendingIntent. */
+/** Antwort des PackageInstallers – nicht exportiert, kommt nur über das eigene PendingIntent (Launcher selbst oder eine Damm-App). */
 class InstallErgebnis : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val paket = intent.getStringExtra(PAKET)
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val bestaetigen = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                try { context.startActivity(bestaetigen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                try { context.startActivity(bestaetigen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { if (paket != null) DammUpdates.fertig(context, paket, false, "Rückfrage ließ sich nicht öffnen") }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // der Prozess wird gleich neu gestartet
-            else -> Log.w("DammLauncher", "Update nicht installiert: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+            PackageInstaller.STATUS_SUCCESS -> if (paket != null) DammUpdates.fertig(context, paket, true, null) // Launcher selbst: Prozess startet gleich neu
+            else -> {
+                val text = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w("DammLauncher", "Update nicht installiert (${paket ?: "DammLauncher"}): $text")
+                if (paket != null) DammUpdates.fertig(context, paket, false, if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "abgebrochen" else text)
+            }
         }
+    }
+
+    companion object {
+        const val PAKET = "paket"
     }
 }

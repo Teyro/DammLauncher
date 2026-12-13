@@ -81,6 +81,15 @@ object Geraet {
         get() = p.getBoolean("autoUpdate2", false)
         set(v) = p.edit().putBoolean("autoUpdate2", v).apply()
 
+    /** Updates aller Damm-Apps über den Launcher (Standard an – die Apps selbst suchen seit 26.12.13 nicht mehr) */
+    var dammAppsAuto: Boolean
+        get() = p.getBoolean("dammAppsAuto", true)
+        set(v) = p.edit().putBoolean("dammAppsAuto", v).apply()
+
+    var letzterDammCheck: Long
+        get() = p.getLong("dammCheck", 0)
+        set(v) = p.edit().putLong("dammCheck", v).apply()
+
     /** Version, deren APK schon geladen und geprüft im Cache liegt ("" = keine). */
     var updateBereit: String
         get() = p.getString("updateBereit", "") ?: ""

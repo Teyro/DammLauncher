@@ -122,8 +122,8 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
                 listOf(::teilAppSperren)),
             Seite("Verteilung & Statistik", "☁️", 0xFFEA580C.toInt(), { _ -> "Vorlagen für alle Boards, Nutzungsstatistik" + (if (a.bossAktiv()) " · Boss-Modus aktiv" else "") },
                 listOf(::teilZentraleVerteilungIServ, ::teilNutzung)),
-            Seite("Wartung & Updates", "🔧", 0xFF4B5563.toInt(), { k -> "Updates, Uhrzeit, Aufräumen, Datei" + (if (k.startQuelle.id.isNotEmpty()) " · Startquelle " + k.startQuelle.name.ifBlank { "an" } else "") },
-                listOf(::teilUpdates, ::teilUhrzeit, ::teilStartQuelle, ::teilAufraeumen, ::teilDatei)),
+            Seite("Wartung & Updates", "🔧", 0xFF4B5563.toInt(), { k -> "Updates aller Damm-Apps, Uhrzeit, Aufräumen, Datei" + (if (k.startQuelle.id.isNotEmpty()) " · Startquelle " + k.startQuelle.name.ifBlank { "an" } else "") },
+                listOf(::teilUpdates, ::teilDammApps, ::teilUhrzeit, ::teilStartQuelle, ::teilAufraeumen, ::teilDatei)),
             Seite("Über DammLauncher", "ℹ️", 0xFF6B7280.toInt(), { _ -> "Version ${BuildConfig.VERSION_NAME} · Lizenzen" }, listOf(::teilUeberDammLauncher))
         )
     }
@@ -805,7 +805,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
     }
 
     private fun teilUpdates(k: Konfig) {
-        abschnitt("Updates")
+        abschnitt("Updates des DammLaunchers")
         add(text(c, "Installiert: ${BuildConfig.VERSION_NAME}\n" + a.updateText(), 24, Farben.TEXT2))
         add(schalter(c, "Updates automatisch installieren", Geraet.autoUpdate) { an -> Geraet.autoUpdate = an })
         knoepfe(knopf(c, "Jetzt nach Updates suchen") { a.updatePruefen() }, knopf(c, "Damm-Apps in F-Droid hinzufügen") { if (!oeffneFDroidRepo(c)) a.meldung("Weder F-Droid noch ein Browser ist installiert.") })
@@ -814,6 +814,44 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
                 "(bis Android 11 fragt Android dabei einmal „Installieren?“).\n" +
                 "Sicherheit: Ist eine neuere Version schon länger als 7 Tage veröffentlicht, sperrt sich der Launcher, bis aktualisiert ist. " +
                 "Ist GitHub nicht erreichbar, wird nie gesperrt.", 21, Farben.TEXT2))
+    }
+
+    /** Updates aller Damm-Apps auf diesem Board – gesammelt hier statt in jeder App */
+    private fun teilDammApps(k: Konfig) {
+        val u = de.oejendorferdamm.dammlauncher.update.DammUpdates
+        abschnitt("Updates der Damm-Apps")
+        val staende = u.letzteStaende
+        add(text(c, when {
+            staende.isEmpty() -> u.APPS.mapNotNull { app -> u.installiert(c, app.paket)?.let { "${app.name} ${it.versionName}" } }.joinToString("\n").ifEmpty { "Keine weitere Damm-App installiert." } +
+                "\n(noch nicht geprüft)"
+            else -> staende.joinToString("\n") { s -> if (s.neu != null) "⬆️ ${s.app.name} ${s.installiert} → ${s.neu}" else "✓ ${s.app.name} ${s.installiert}" }
+        } + if (u.meldung.isNotEmpty()) "\n" + u.meldung else "", 24, Farben.TEXT))
+        add(schalter(c, "Damm-Apps automatisch aktualisieren", Geraet.dammAppsAuto) { an -> Geraet.dammAppsAuto = an })
+        fun imHintergrund(installieren: Boolean) {
+            a.meldung("Einen Moment …")
+            Thread {
+                val t = u.vorladen(c)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (installieren && u.bereit(c).isNotEmpty()) {
+                        if (!de.oejendorferdamm.dammlauncher.update.Update.darfInstallieren(c)) {
+                            a.meldung("Bitte DammLauncher erlauben, Apps zu installieren – dann noch einmal tippen.")
+                            runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + c.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        } else {
+                            u.installieren(c)
+                            a.meldung("Damm-Apps werden aktualisiert …")
+                        }
+                    } else a.meldung(t)
+                    aufbauen()
+                }
+            }.start()
+        }
+        knoepfe(knopf(c, "Jetzt prüfen") { imHintergrund(false) }, knopf(c, "Alle jetzt aktualisieren", haupt = true) { imHintergrund(true) })
+        add(text(c,
+            "Der DammLauncher holt die Updates für DammTable, DammBoard, DammZeit, DammZahlen, DammBlitz und DammKeyboard – einmal am Tag, " +
+                "installiert wird in ruhigen Minuten (Pausen, vor 8 und nach 13:30 Uhr), wenn der Startbildschirm unbenutzt vorne ist. " +
+                "Die Apps selbst suchen nicht mehr (lässt sich in jeder App wieder einschalten). Bis Android 11 fragt Android je App einmal „Installieren?“; " +
+                "ab Android 12 geht es ohne Rückfrage, sobald der DammLauncher die App einmal aktualisiert hat. " +
+                "Installiert wird nur, was dieselbe Signatur wie die installierte App hat.", 21, Farben.TEXT2))
     }
 
     private fun teilUeberDammLauncher(k: Konfig) {

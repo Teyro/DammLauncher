@@ -378,6 +378,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         RandGesten.abgleichen(this)
         if (Geraet.veraltetGemeldet || System.currentTimeMillis() - Geraet.letzterUpdateCheck > 24 * 60 * 60_000L) updatePruefenStill()
         else bereitesUpdateInstallieren()
+        dammAppsPruefen()
         if (!leicht() && FotoDesTages.faellig()) unsplashLaden(false)
         zeitPruefen()
         haupt.removeCallbacks(wartung)
@@ -508,6 +509,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             if (!leicht() && FotoDesTages.faellig()) unsplashLaden(false) else hintergrund(KonfigSpeicher.konfig)
             if (Geraet.veraltetGemeldet || System.currentTimeMillis() - Geraet.letzterUpdateCheck > 24 * 60 * 60_000L) updatePruefenStill()
             else bereitesUpdateInstallieren()
+        dammAppsPruefen()
             haupt.postDelayed(this, WARTUNG_MS)
         }
     }
@@ -2228,6 +2230,38 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         try { Update.installieren(this) } catch (_: Exception) { Geraet.updateBereit = "" }
     }
 
+    /**
+     * Damm-Apps (DammTable, DammBoard, DammZeit …): einmal am Tag im Hintergrund prüfen und vorladen,
+     * bereitliegende Versionen installieren, sobald der Startbildschirm ein paar Sekunden unbenutzt vorne ist
+     * und gerade keine Stunde läuft. Höchstens alle 4 Stunden ein Versuch (bis Android 11 fragt Android je App nach).
+     */
+    private fun dammAppsPruefen() {
+        if (!Geraet.dammAppsAuto) return
+        if (System.currentTimeMillis() - Geraet.letzterDammCheck > 20 * 60 * 60_000L) {
+            Geraet.letzterDammCheck = System.currentTimeMillis()
+            netz.execute { de.oejendorferdamm.dammlauncher.update.DammUpdates.vorladen(this); haupt.post { dammAppsPruefen() } }
+            return
+        }
+        if (!Update.darfInstallieren(this) || System.currentTimeMillis() - letzteDammInstallation < 4 * 60 * 60_000L) return
+        haupt.removeCallbacks(dammInstallation)
+        haupt.postDelayed(dammInstallation, 8_000)
+    }
+
+    private val dammInstallation = Runnable {
+        val ruhig = vorne && fenster.isEmpty() && panel == null && uebersicht == null && !laedt && sperre == null &&
+            de.oejendorferdamm.dammlauncher.update.UpdateZeit.erlaubt()
+        if (!ruhig) return@Runnable
+        netz.execute {
+            val bereit = de.oejendorferdamm.dammlauncher.update.DammUpdates.bereit(this)
+            if (bereit.isEmpty()) return@execute
+            haupt.post {
+                letzteDammInstallation = System.currentTimeMillis()
+                meldung("Damm-Apps werden aktualisiert …")
+                de.oejendorferdamm.dammlauncher.update.DammUpdates.installieren(this)
+            }
+        }
+    }
+
     private fun updateAnbieten(e: Update.Ergebnis) {
         val f = neuesFenster("Neue Version ${e.info.version}", 1100)
         if (e.info.notizen.isNotBlank()) f.add(text(this, e.info.notizen.take(1500), 22, Farben.TEXT2))
@@ -2485,6 +2519,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         private const val WARTUNG_MS = 15 * 60_000L
         /** Wann zuletzt automatisch installiert wurde (hält, solange der Prozess lebt). */
         private var letzteAutoInstallation = 0L
+        private var letzteDammInstallation = 0L
         private const val REQ_BIND = 11
         private const val REQ_KONF = 12
         private const val REQ_BILD = 13
