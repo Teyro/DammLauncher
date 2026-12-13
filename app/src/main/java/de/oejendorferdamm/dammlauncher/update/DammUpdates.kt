@@ -60,6 +60,7 @@ object DammUpdates {
     /** Alle installierten Damm-Apps mit verfügbarer Version (im Hintergrund aufrufen); wirft nie */
     fun pruefen(c: Context): List<Stand> {
         val index = try { JSONObject(text(REPO + "index-v1.json", MAX_INDEX)).optJSONObject("packages") } catch (_: Exception) { null }
+            ?: return emptyList<Stand>().also { letzteStaende = it; meldung = "Damm-Apps: Update-Verzeichnis nicht erreichbar." }
         val staende = APPS.mapNotNull { app ->
             val info = installiert(c, app.paket) ?: return@mapNotNull null
             val drin = info.versionName ?: ""
@@ -114,7 +115,9 @@ object DammUpdates {
     /** Prüfen und alle neuen Versionen schon laden (im Hintergrund); gibt eine kurze Meldung zurück.
      *  Eigene Sperre: das Installieren (Hauptfaden) darf nie auf einen laufenden Download warten. */
     fun vorladen(c: Context): String = synchronized(ladeSperre) {
-        val neu = pruefen(c).filter { it.neu != null }
+        val alle = pruefen(c)
+        if (alle.isEmpty()) return@synchronized meldung.ifEmpty { "Keine weitere Damm-App installiert." }
+        val neu = alle.filter { it.neu != null }
         if (neu.isEmpty()) return@synchronized "Alle Damm-Apps sind aktuell.".also { meldung = it }
         val fehler = neu.mapNotNull { s -> if (datei(c, s.app.paket).exists() && signaturPasst(c, datei(c, s.app.paket), s.app.paket)) null else laden(c, s) }
         (if (fehler.isEmpty()) "Bereit: " + neu.joinToString { "${it.app.name} ${it.neu}" } else fehler.joinToString("\n")).also { meldung = it }

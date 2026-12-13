@@ -2242,7 +2242,12 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (!Geraet.dammAppsAuto) return
         if (System.currentTimeMillis() - Geraet.letzterDammCheck > 20 * 60 * 60_000L) {
             Geraet.letzterDammCheck = System.currentTimeMillis()
-            netz.execute { de.oejendorferdamm.dammlauncher.update.DammUpdates.vorladen(this); haupt.post { dammAppsPruefen() } }
+            netz.execute {
+                de.oejendorferdamm.dammlauncher.update.DammUpdates.vorladen(this)
+                // nichts erreicht (offline)? In einer Stunde noch einmal statt erst morgen
+                if (de.oejendorferdamm.dammlauncher.update.DammUpdates.letzteStaende.isEmpty()) Geraet.letzterDammCheck = System.currentTimeMillis() - 19 * 60 * 60_000L
+                haupt.post { dammAppsPruefen() }
+            }
             return
         }
         if (!Update.darfInstallieren(this) || System.currentTimeMillis() - letzteDammInstallation < 4 * 60 * 60_000L) return
