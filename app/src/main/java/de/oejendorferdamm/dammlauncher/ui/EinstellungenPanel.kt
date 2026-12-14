@@ -483,6 +483,9 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             add(text(c, if (a.hilfeAn()) "„Zurück“ und „Übersicht“ sind eingeschaltet." else
                 "„Zurück“ und „Übersicht“ brauchen einmal die Bedienungshilfe „DammLauncher-Seitenleiste“ (liest keine Inhalte).", 21, if (a.hilfeAn()) Farben.TEXT2 else Farben.TEXT), 12)
             if (!a.hilfeAn()) knoepfe(knopf(c, "Bedienungshilfe einschalten …") { a.hilfeErlauben() })
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                add(schalter(c, "Knopf „Bildschirmfoto“ (über allen Apps, landet in Bilder/Screenshots)", sl.bildschirmfoto) { an -> aendere { it.copy(seitenleiste = it.seitenleiste.copy(bildschirmfoto = an)) } }, 12)
+            }
             add(text(c, "Eigene Apps (antippen = entfernen):", 22, Farben.TEXT2), 14)
             sl.apps.forEach { app ->
                 knoepfe(knopf(c, "✕  " + (app.titel ?: AppKatalog.finde(app.paket, app.aktivitaet)?.name ?: app.paket)) {

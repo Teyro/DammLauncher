@@ -181,6 +181,14 @@ class RandGesten : Service() {
             liste.add(Knopf("◀", "Zurück") { SeitenleisteHilfe.zurueck() })
             liste.add(Knopf("❐", "Übersicht") { SeitenleisteHilfe.uebersicht() })
         }
+        if (KonfigSpeicher.konfig.seitenleiste.bildschirmfoto && SeitenleisteHilfe.fotoMoeglich) liste.add(Knopf("⛶", "Bildschirmfoto") {
+            // Griff kurz weg und warten, bis die Leiste wirklich verschwunden ist – sonst ist sie mit auf dem Foto
+            griff?.visibility = View.GONE
+            android.os.Handler(mainLooper).postDelayed({
+                SeitenleisteHilfe.bildschirmfoto()
+                android.os.Handler(mainLooper).postDelayed({ griff?.visibility = if (sperre) View.GONE else View.VISIBLE }, 1500)
+            }, 400)
+        })
         liste.add(Knopf("▦", "Alle Apps") { ausloesen(Gesten.APPS) })
         if (startbar(DAMMBOARD)) liste.add(Knopf("✏", "Whiteboard") { starte(DAMMBOARD) })
         if (startbar(DAMMZEIT)) liste.add(Knopf("⏱", "Timer") { starte(DAMMZEIT) })

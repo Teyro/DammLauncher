@@ -55,7 +55,7 @@ object KonfigJson {
         put("aussehen", k.aussehen)
         put("symbolForm", k.symbolForm)
         put("dock", JSONArray().apply { k.dock.forEach { put(element(it)) } })
-        put("seitenleiste", JSONObject().put("an", k.seitenleiste.an).put("seite", k.seitenleiste.seite)
+        put("seitenleiste", JSONObject().put("an", k.seitenleiste.an).put("seite", k.seitenleiste.seite).put("bildschirmfoto", k.seitenleiste.bildschirmfoto)
             .put("apps", JSONArray().apply { k.seitenleiste.apps.forEach { put(element(it)) } }))
         put("stunden", JSONArray().apply { k.stunden.forEach { put(it.toString()) } })
         put("nachrichten", JSONArray().apply {
@@ -301,7 +301,8 @@ object KonfigJson {
         val seitenleiste = if (sl == null) Seitenleiste() else Seitenleiste(
             sl.optBoolean("an", false),
             wahl(sl, "seite", setOf(Seitenleiste.LINKS, Seitenleiste.RECHTS), Seitenleiste.RECHTS),
-            appsAus(sl.optJSONArray("apps"), "seitenleiste.apps", Seitenleiste.MAX_APPS)
+            appsAus(sl.optJSONArray("apps"), "seitenleiste.apps", Seitenleiste.MAX_APPS),
+            sl.optBoolean("bildschirmfoto", false)
         )
         val stunden = o.optJSONArray("stunden")?.let { a ->
             (0 until a.length()).mapNotNull { i -> Zeitraum.aus(a.optString(i)) ?: run { w.add("stunden[$i] ungültig"); null } }

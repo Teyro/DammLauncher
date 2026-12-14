@@ -42,6 +42,10 @@ class SeitenleisteHilfe : AccessibilityService() {
         fun zurueck() = aktiv?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
         fun uebersicht() = aktiv?.performGlobalAction(GLOBAL_ACTION_RECENTS) ?: false
 
+        /** Systemweites Bildschirmfoto wie beim Herunterwischen – erst ab Android 9. */
+        val fotoMoeglich get() = an && android.os.Build.VERSION.SDK_INT >= 28
+        fun bildschirmfoto() = android.os.Build.VERSION.SDK_INT >= 28 && aktiv?.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) == true
+
         fun einstellungenOeffnen(c: Context) = try {
             c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
         } catch (_: Exception) { false }

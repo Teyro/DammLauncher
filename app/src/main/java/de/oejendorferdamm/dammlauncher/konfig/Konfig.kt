@@ -101,7 +101,7 @@ object SymbolForm {
  * Seitenleiste wie bei Clevertouch: ein schmaler Griff am Rand – auch über anderen Apps – öffnet
  * Startbildschirm, Zurück, Whiteboard, Timer, Abdecken und bis zu [MAX_APPS] eigene Apps.
  */
-data class Seitenleiste(val an: Boolean = false, val seite: String = RECHTS, val apps: List<Element.App> = emptyList()) {
+data class Seitenleiste(val an: Boolean = false, val seite: String = RECHTS, val apps: List<Element.App> = emptyList(), val bildschirmfoto: Boolean = false) {
     companion object {
         const val LINKS = "links"
         const val RECHTS = "rechts"
