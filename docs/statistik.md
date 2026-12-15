@@ -15,6 +15,13 @@ Ohne Hausnamen heißt der Ordner nach dem Jahrgang („Jahrgang 4“). Ein eigen
 Einstellungen → Verwaltung → Nutzungsstatistik geht vor. Übertragen werden nur App-Namen und Zeiten
 dieses Boards, keine Inhalte und keine Personen.
 
+## Gemeinsamer Datenordner
+
+Liefert DammTable in `nextcloud` das Feld `wurzel` (z. B. `NAS/cleverTouch/App Daten`), liegen alle Pfade darunter.
+Dann heißt der Board-Ordner nach der **Kennung** (bleibt beim Umbenennen gleich), und die Berichte liegen in `Berichte/`.
+Dazu gehört `benutzerId`: Bei Schuldock steht im WebDAV-Pfad eine interne ID, angemeldet wird mit `benutzer` (E-Mail).
+Ohne `wurzel` bleibt alles wie oben. Mitteilungen an ein Board gelten für Kennung und Name.
+
 ## nutzung.json (format 2)
 
 ```json

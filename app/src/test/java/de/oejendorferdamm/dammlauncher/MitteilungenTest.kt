@@ -28,13 +28,15 @@ class MitteilungenTest {
 
     @Test fun zieleUndZeit() {
         val l = Mitteilungen.ausJson(json)!!
-        assertEquals(listOf("b", "a"), Mitteilungen.aktiv(l, 160, "Haus 1", "Haus 1/Board 1a", emptySet()).map { it.id })
-        assertEquals(listOf("a", "c"), Mitteilungen.aktiv(l, 160, "Haus 2", "Haus 2/Board 2a", emptySet()).map { it.id })
-        assertEquals(listOf("c"), Mitteilungen.aktiv(l, 250, "Haus 2", "Haus 2/Board 2a", emptySet()).map { it.id })
-        assertEquals(emptyList<String>(), Mitteilungen.aktiv(l, 99, "Haus 1", "", emptySet()).map { it.id })
+        assertEquals(listOf("b", "a"), Mitteilungen.aktiv(l, 160, "Haus 1", setOf("Haus 1/Board 1a"), emptySet()).map { it.id })
+        assertEquals(listOf("a", "c"), Mitteilungen.aktiv(l, 160, "Haus 2", setOf("Haus 2/Board 2a"), emptySet()).map { it.id })
+        assertEquals(listOf("c"), Mitteilungen.aktiv(l, 250, "Haus 2", setOf("Haus 2/Board 2a"), emptySet()).map { it.id })
+        assertEquals(emptyList<String>(), Mitteilungen.aktiv(l, 99, "Haus 1", emptySet(), emptySet()).map { it.id })
         // weggeklickt: normale weg, wichtige bleibt
-        assertEquals(listOf("b"), Mitteilungen.aktiv(l, 160, "Haus 1", "", setOf("a", "b")).map { it.id })
-        assertFalse(Mitteilungen.passt(l[2], "", ""))
-        assertEquals(150L, Mitteilungen.naechsteAenderung(l, 120, "Haus 1", ""))
+        assertEquals(listOf("b"), Mitteilungen.aktiv(l, 160, "Haus 1", emptySet(), setOf("a", "b")).map { it.id })
+        assertFalse(Mitteilungen.passt(l[2], "", setOf("")))
+        // nach dem Umzug: Kennung und Name gelten beide
+        assertTrue(Mitteilungen.passt(l[2], "Haus 2", setOf("Haus 2/3812c10300f9", "Haus 2/Board 2a")))
+        assertEquals(150L, Mitteilungen.naechsteAenderung(l, 120, "Haus 1", emptySet()))
     }
 }

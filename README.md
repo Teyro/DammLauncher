@@ -69,6 +69,7 @@ auf dem Startbildschirm unten rechts.
   Schul-Nextcloud, die Boards holen die neueste nach dem Start und stündlich (Hochladen im Boss-Modus).
   Apps, die schon vor Beginn der Sperre offen waren, schließt der Launcher nicht.
 - **Nutzungsstatistik in die Schul-Nextcloud**: stündlich und nach dem Start nach `Statistik/<Haus>/<Board>`
+  (im gemeinsamen Datenordner heißt `<Board>` nach der Kennung, siehe `docs/statistik.md`)
   (`nutzung.json`, `nutzung.csv`, täglich ein Bericht als .odt) – abschaltbar, Standard an.
 - **Einstellungen getrennt**: oben die Bereiche für den Unterricht, darunter die Gruppe „Verwaltung“
   (Sicherheit/PIN, App-Sperren, Verteilung & Statistik, Wartung & Updates).

@@ -145,7 +145,11 @@ class WebDav(basis: String, benutzer: String, passwort: String) {
     fun putAtomar(pfad: String, daten: ByteArray, typ: String) {
         val tmp = "$pfad.tmp"
         put(tmp, daten, typ)
-        verschiebe(tmp, pfad)
+        try { verschiebe(tmp, pfad) } catch (e: Exception) {
+            // keine verwaiste .tmp liegen lassen; gemeldet wird der eigentliche Fehler
+            try { roh("DELETE", tmp) } catch (_: Exception) {}
+            throw e
+        }
     }
 
     /** Gibt es den Pfad? */

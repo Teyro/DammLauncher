@@ -35,18 +35,18 @@ object Mitteilungen {
         }
     } catch (_: Exception) { null }
 
-    /** Gilt die Mitteilung für dieses Board? [haus] = „Haus 1“, [ordner] = „Haus 1/Board 1a“ */
-    fun passt(m: Mitteilung, haus: String, ordner: String): Boolean = m.ziele.any { z ->
-        z == "alle" || (haus.isNotBlank() && z == "haus:$haus") || (ordner.isNotBlank() && z == "board:$ordner")
+    /** Gilt die Mitteilung für dieses Board? [haus] = „Haus 1“, [ordner] = alle Namen des Boards: „Haus 1/<Kennung>“ und „Haus 1/Board 1a“ */
+    fun passt(m: Mitteilung, haus: String, ordner: Set<String>): Boolean = m.ziele.any { z ->
+        z == "alle" || (haus.isNotBlank() && z == "haus:$haus") || ordner.any { it.isNotBlank() && z == "board:$it" }
     }
 
     /** Was jetzt zu zeigen ist: aktiv, passend, nicht weggeklickt (wichtige lassen sich nicht wegklicken) – neueste zuerst */
-    fun aktiv(alle: List<Mitteilung>, jetzt: Long, haus: String, ordner: String, quittiert: Set<String>): List<Mitteilung> =
+    fun aktiv(alle: List<Mitteilung>, jetzt: Long, haus: String, ordner: Set<String>, quittiert: Set<String>): List<Mitteilung> =
         alle.filter { it.von <= jetzt && jetzt < it.bis && passt(it, haus, ordner) && (it.wichtig || it.id !in quittiert) }
             .sortedWith(compareByDescending<Mitteilung> { it.wichtig }.thenByDescending { it.von })
 
     /** Wann sich als Nächstes etwas ändert (Beginn oder Ende einer passenden Mitteilung) – für den Takt */
-    fun naechsteAenderung(alle: List<Mitteilung>, jetzt: Long, haus: String, ordner: String): Long? =
+    fun naechsteAenderung(alle: List<Mitteilung>, jetzt: Long, haus: String, ordner: Set<String>): Long? =
         alle.filter { passt(it, haus, ordner) }.flatMap { listOf(it.von, it.bis) }.filter { it > jetzt }.minOrNull()
 
     // ------------------------------------------------------------ Speicher
@@ -58,7 +58,8 @@ object Mitteilungen {
     fun liste(): List<Mitteilung> = zwischen ?: (ausJson(p.getString("roh", "") ?: "") ?: emptyList()).also { zwischen = it }
 
     val haus: String get() = p.getString("haus", "") ?: ""
-    val ordner: String get() = p.getString("ordner", "") ?: ""
+    /** Wie dieses Board als Ziel heißen kann: Ordner der Statistik und – nach dem Umzug in den Datenordner – weiter sein Name */
+    val ordner: Set<String> get() = setOfNotNull(p.getString("ordner", null), p.getString("ordnerName", null))
     var meldung: String
         get() = p.getString("meldung", "") ?: ""
         private set(v) = p.edit().putString("meldung", v).apply()
@@ -90,7 +91,8 @@ object Mitteilungen {
         val z = SchulZugang.lese(c) ?: run { meldung = "Keine Schul-Nextcloud (DammTable fehlt)."; return false }
         // So heißt dieses Board in der Statistik – genau das wählt das Dashboard als Ziel
         val o = StatistikServer.schulOrdner(z).removePrefix(StatistikServer.SCHUL_WURZEL + "/")
-        p.edit().putString("haus", o.substringBefore('/')).putString("ordner", o).apply()
+        val name = StatistikServer.schulOrdner(z, StatistikServer.boardOrdner()).removePrefix(StatistikServer.SCHUL_WURZEL + "/")
+        p.edit().putString("haus", o.substringBefore('/')).putString("ordner", o).putString("ordnerName", name).apply()
         return try {
             val a = WebDav(z.dav, z.benutzer, z.passwort).get("${SchulZugang.WURZEL}/$DATEI", p.getString("etag", null), max = 1024 * 1024)
             when {
