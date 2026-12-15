@@ -37,6 +37,19 @@ class SchulZugangTest {
         assertEquals("Statistik/Jahrgang 4/B", de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.schulOrdner(SchulZugang.aus(json("4a"))!!, "B"))
     }
 
+    /** Gemeinsamer Datenordner auf dem Schulserver: steckt in der Adresse, die Pfade darunter bleiben gleich */
+    @Test
+    fun datenordner() {
+        val alt = SchulZugang.aus(json("2b"))!!
+        assertEquals("", alt.wurzel)
+        val z = SchulZugang.aus(json("2b").replace(""""benutzer":"tafel",""", """"benutzer":"a@b.de","benutzerId":"12-ab","wurzel":"/NAS/cleverTouch/App Daten/",""" ))!!
+        assertEquals("a@b.de", z.benutzer) // Anmeldung mit der E-Mail, Pfad mit der ID
+        assertEquals("NAS/cleverTouch/App Daten", z.wurzel)
+        assertEquals("https://cloud.example/remote.php/dav/files/12-ab/NAS/cleverTouch/App%20Daten", z.dav)
+        assertEquals(SchulZugang.ordner(alt), SchulZugang.ordner(z))
+        assertEquals("https://x/dav/Geb%C3%A4rden", SchulZugang.mitWurzel("https://x/dav/", "Gebärden"))
+    }
+
     @Test
     fun automatikWerte() {
         assertEquals("2b" to "geheim", SchulZugang.automatikWerte("""{"klasse":" 2b ","nextcloud":{},"schulOrdner":"geheim"}"""))

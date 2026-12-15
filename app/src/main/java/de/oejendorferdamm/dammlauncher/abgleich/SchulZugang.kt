@@ -12,8 +12,11 @@ import org.json.JSONObject
  * DammLauncher/Alle, DammLauncher/Vorschule, DammLauncher/Jahrgang 1 … 4, DammLauncher/Klasse 2b.
  */
 object SchulZugang {
-    /** [haus] = Name des Hauses („Haus 2“), dessen Zugang zur Klasse passt */
-    data class Zugang(val dav: String, val benutzer: String, val passwort: String, val klasse: String, val haus: String = "")
+    /**
+     * [haus] = Name des Hauses („Haus 2“), dessen Zugang zur Klasse passt. [wurzel] = gemeinsamer Datenordner
+     * („NAS/cleverTouch/App Daten“); er steckt schon in [dav], alle Pfade darunter bleiben gleich. Leer = alte Ablage im Hauptordner.
+     */
+    data class Zugang(val dav: String, val benutzer: String, val passwort: String, val klasse: String, val haus: String = "", val wurzel: String = "")
 
     const val WURZEL = "DammLauncher"
     const val ALLE = "$WURZEL/Alle"
@@ -33,13 +36,21 @@ object SchulZugang {
         if (!s.startsWith("http")) s = "https://$s"
         if (s.contains("/remote.php/")) return s
         s = s.substringBefore("/index.php").substringBefore("/s/")
-        return "$s/remote.php/dav/files/" + java.net.URLEncoder.encode(benutzer.trim(), "UTF-8").replace("+", "%20")
+        return "$s/remote.php/dav/files/" + kodiere(benutzer.trim())
     }
+
+    private fun kodiere(teil: String) = java.net.URLEncoder.encode(teil, "UTF-8").replace("+", "%20")
+
+    /** WebDAV-Adresse [dav] plus Datenordner [wurzel], jeder Pfadteil einzeln kodiert (Leerzeichen, Umlaute) */
+    fun mitWurzel(dav: String, wurzel: String): String =
+        (listOf(dav.trimEnd('/')) + wurzel.split('/').map { it.trim() }.filter { it.isNotEmpty() }.map(::kodiere)).joinToString("/")
 
     /**
      * Antwort von DammTable (/zugaenge) → Zugang; Passwort des Hauses nach Jahrgang der Klasse.
      * Ohne Klasse (in DammTable nicht gewählt) gilt die Klasse des Launchers [ersatzKlasse]; passt kein Haus,
      * nimmt das Board den ersten Haus-Zugang – Statistik und Online-Meldung laufen so auf jedem Board ohne Eintragen.
+     * Optional in „nextcloud“: „wurzel“ (Datenordner) und „benutzerId“ – bei Schuldock steht im WebDAV-Pfad eine
+     * interne ID, angemeldet wird trotzdem mit „benutzer“ (E-Mail). Fehlen beide, gilt die alte Ablage.
      */
     fun aus(json: String, ersatzKlasse: String = ""): Zugang? = try {
         val o = JSONObject(json)
@@ -55,8 +66,10 @@ object SchulZugang {
         val passwort = haus?.optString("passwort").orEmpty()
         val server = nc?.optString("server").orEmpty()
         val benutzer = nc?.optString("benutzer").orEmpty()
+        val id = nc?.optString("benutzerId").orEmpty().ifBlank { benutzer }
+        val wurzel = nc?.optString("wurzel").orEmpty().trim().trim('/')
         if (server.isBlank() || benutzer.isBlank() || passwort.isBlank()) null
-        else Zugang(davAdresse(server, benutzer), benutzer, passwort, klasse, passend?.optString("name").orEmpty())   // fremdes Haus: Name leer → Statistik „Ohne Haus“
+        else Zugang(mitWurzel(davAdresse(server, id), wurzel), benutzer, passwort, klasse, passend?.optString("name").orEmpty(), wurzel)   // fremdes Haus: Name leer → Statistik „Ohne Haus“
     } catch (_: Exception) { null }
 
     /** Rohe Antwort von DammTable; null = DammTable fehlt, ist zu alt oder anders signiert */

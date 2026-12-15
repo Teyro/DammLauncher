@@ -66,12 +66,17 @@ object StatistikServer {
     }
     private const val STUNDE = 60 * 60_000L
 
-    /** Ordner in der Schul-Nextcloud: Statistik/<Haus oder Jahrgang>/<Board> */
-    fun schulOrdner(z: SchulZugang.Zugang, board: String = boardOrdner()): String {
+    /**
+     * Ordner in der Schul-Nextcloud: Statistik/<Haus oder Jahrgang>/<Board>. Im gemeinsamen Datenordner heißt das Board
+     * nach seiner Kennung (bleibt beim Umbenennen gleich – sonst zählt es doppelt), in der alten Ablage nach seinem Namen.
+     */
+    fun schulOrdner(z: SchulZugang.Zugang, board: String = if (z.wurzel.isNotBlank()) Geraet.kennung else boardOrdner()): String {
         val haus = z.haus.ifBlank { SchulZugang.stufe(z.klasse)?.let(SchulZugang::jahrgangName) ?: "Ohne Haus" }.replace("/", "-")
         return "$SCHUL_WURZEL/$haus/$board"
     }
     const val SCHUL_WURZEL = "Statistik"
+    /** Unterordner der Tagesberichte (.odt) im gemeinsamen Datenordner */
+    const val BERICHTE = "Berichte"
 
     /** Ordnername des Boards auf dem Server */
     fun boardOrdner() = Geraet.name.ifBlank { Geraet.kennung }.replace(Regex("[^A-Za-z0-9ÄÖÜäöüß _-]+"), "_").trim().take(40).ifBlank { "Board" }
@@ -131,7 +136,7 @@ object StatistikServer {
         return try {
             val dav = if (schule != null) WebDav(schule.dav, schule.benutzer, schule.passwort) else WebDav(adresse, z!!.first, z.second)
             val ordner = if (schule != null) schulOrdner(schule) else boardOrdner()
-            hochladenNach(c, dav, ordner, tage, mitBericht = letzterTag != heute())
+            hochladenNach(c, dav, ordner, tage, mitBericht = letzterTag != heute(), berichtOrdner = if (schule?.wurzel.isNullOrBlank()) ordner else "$ordner/$BERICHTE")
             letzterTag = heute()
             "Hochgeladen ${SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN).format(Date())} nach „$ordner“ (.csv, .json; .odt täglich).".also { meldung = it }
         } catch (e: Exception) {
@@ -139,11 +144,14 @@ object StatistikServer {
         }
     }
 
-    /** Die drei Dateien in [ordner] legen (auch für den Test mit echtem Zugang); [mitBericht] = .odt dazu */
-    fun hochladenNach(c: Context, dav: WebDav, ordner: String, tage: Int = 14, mitBericht: Boolean = true) {
+    /** Die drei Dateien in [ordner] legen (auch für den Test mit echtem Zugang); [mitBericht] = .odt dazu, nach [berichtOrdner] */
+    fun hochladenNach(c: Context, dav: WebDav, ordner: String, tage: Int = 14, mitBericht: Boolean = true, berichtOrdner: String = ordner) {
         dav.ordner(ordner)
         // Bericht (.odt) nur einmal am Tag – stündlich reichen Rohdaten und Zusammenfassung für den Viewer
-        if (mitBericht) dav.putAtomar("$ordner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
+        if (mitBericht) {
+            if (berichtOrdner != ordner) dav.ordner(berichtOrdner)
+            dav.putAtomar("$berichtOrdner/${nutzungDateiname()}", c.nutzungBericht(tage), OdtBericht.MIME)
+        }
         dav.putAtomar("$ordner/nutzung.csv", csv(c, tage).toByteArray(Charsets.UTF_8), "text/csv")
         dav.putAtomar("$ordner/nutzung.json", json(c, tage).toString(1).toByteArray(Charsets.UTF_8), "application/json")
     }
