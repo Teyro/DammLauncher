@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
 /**
  * Zeigt Mitteilungen aus dem Dashboard über allem, was gerade läuft (Fenster „über anderen Apps“).
  * Normale Mitteilung: mittig, Bildschirm abgedunkelt, mit „OK“ wegklicken. Wichtige: roter Rahmen oben,
- * nicht wegklickbar, das Board bleibt darunter bedienbar. Schaut alle 2 Minuten in der Nextcloud nach.
+ * nicht wegklickbar, das Board bleibt darunter bedienbar. Geholt werden sie in der Netzrunde (Netztakt); hier nur anzeigen.
  */
 class MitteilungDienst : Service() {
     private val haupt = Handler(Looper.getMainLooper())
@@ -45,7 +45,6 @@ class MitteilungDienst : Service() {
 
     private val takt = object : Runnable {
         override fun run() {
-            if (Mitteilungen.faellig()) netz.execute { if (Mitteilungen.abrufen(applicationContext)) haupt.post { pruefen() } }
             pruefen()
             haupt.postDelayed(this, 15_000L)
         }

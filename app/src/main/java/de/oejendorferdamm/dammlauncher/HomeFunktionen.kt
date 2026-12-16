@@ -547,8 +547,8 @@ internal fun HomeActivity.tafelUebersicht() {
         haupt.post {
             val roh = ergebnis.getOrNull()
             if (roh == null) { meldung("Fehler: ${ergebnis.exceptionOrNull()?.message ?: "Berichte nicht lesbar"}", lang = true); return@post }
-            // Online = Meldung in den letzten 12 Minuten (jedes Board meldet sich alle 5 Minuten, solange der Bildschirm an ist)
-            fun an(k: String) = online[k]?.let { System.currentTimeMillis() - it.zeit < 12 * 60_000L } == true
+            // Online = Meldung in den letzten 50 Minuten (jedes Board meldet sich alle 30–45 Minuten, im Schnellmodus alle 5)
+            fun an(k: String) = online[k]?.let { System.currentTimeMillis() - it.zeit < 50 * 60_000L } == true
             val liste = roh.sortedWith(compareByDescending<Status.Bericht> { an(it.kennung) }.thenBy { it.name.lowercase() })
             val f = neuesFenster("Tafel-Übersicht (${liste.size})", 1500)
             if (liste.isEmpty()) f.add(text(this, "Noch keine Berichte. Jedes Board braucht dafür den Status-Zugang (Boss-Modus → Tafel-Übersicht).", 24, Farben.TEXT2))

@@ -66,11 +66,10 @@ object Status {
             .put("abstuerze", JSONArray(Geraet.absturzTexte()))
     }
 
-    // ---------------------------------------------------------------- Online-Meldung (alle 5 Minuten)
+    // ---------------------------------------------------------------- Online-Meldung (Netzrunde, siehe Netztakt)
 
     /** Unterordner der Online-Meldungen */
     const val ONLINE = "online"
-    const val ONLINE_TAKT = 5 * 60_000L
 
     /**
      * Bewusst knapp: Board an, ob gerade eine App vorn ist (ohne Namen), Version.
@@ -83,8 +82,6 @@ object Status {
         .put("zeit", System.currentTimeMillis())
         .put("appOffen", appVorn)
         .put("version", BuildConfig.VERSION_NAME)
-
-    fun onlineTaktFaellig() = System.currentTimeMillis() - Geraet.letzteOnlineMeldung >= ONLINE_TAKT - 15_000L
 
     /** Ordner der Online-Meldungen in der Schul-Nextcloud (Zugang über DammTable) – liest das Dashboard */
     const val SCHUL_STATUS = "DammLauncher/Status"

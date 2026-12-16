@@ -398,16 +398,16 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         }
     }
 
-    /** Jede Minute, auch wenn eine andere App vorn ist: Lebenszeichen für die Statistik, alle 5 Minuten die Online-Meldung. */
+    /** Jede Minute, auch wenn eine andere App vorn ist: Lebenszeichen für die Statistik; Netzrunde (Netztakt) nach dem Start, dann alle 30–45 min. */
     private val puls = object : Runnable {
         override fun run() {
             val an = try { getSystemService(android.os.PowerManager::class.java).isInteractive } catch (_: Exception) { true }
             de.oejendorferdamm.dammlauncher.nutzung.Nutzung.puls(an)
             de.oejendorferdamm.dammlauncher.nutzung.Strom.puls(applicationContext)
-            // alle 5 Minuten – auch bei dunklem Bildschirm, damit man sieht, wann ein Board vom Strom ging
-            if (Status.onlineTaktFaellig()) {
+            // auch bei dunklem Bildschirm, damit man sieht, wann ein Board vom Strom ging
+            if (de.oejendorferdamm.dammlauncher.abgleich.Netztakt.faellig()) {
                 val appVorn = an && !vorne && de.oejendorferdamm.dammlauncher.nutzung.Nutzung.appVorn
-                netz.execute { Status.onlineSenden(applicationContext, appVorn) }
+                netz.execute { de.oejendorferdamm.dammlauncher.abgleich.Netztakt.runde(applicationContext, appVorn) }
             }
             haupt.postDelayed(this, 60_000)
         }
@@ -455,12 +455,8 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         if (Status.faellig()) netz.execute { Status.senden(this) }
         // Klasse, Haus und Schul-Ordner-Passwort von DammTable – wie DammBoard, nichts eintragen (höchstens alle 30 min)
         netz.execute { if (de.oejendorferdamm.dammlauncher.abgleich.SchulZugang.automatik(applicationContext)) haupt.post { kachelnNeu(); panel?.aufbauen() } }
-        // Nutzungsstatistik in die Schul-Nextcloud: gleich nach dem Start, dann stündlich
-        // faellig fragt einmal pro Stunde DammTable (ContentProvider, ggf. mit Nachladen) – nicht auf dem Hauptthread
-        if (de.oejendorferdamm.dammlauncher.nutzung.Nutzung.an) netz.execute {
-            if (de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.faellig(applicationContext)) de.oejendorferdamm.dammlauncher.nutzung.StatistikServer.hochladen(applicationContext)
-        }
-        // Mitteilungen aus dem Dashboard: eigener Dienst (Systembenachrichtigung, sonst Fenster über allen Apps; alle 2 Minuten)
+        // Nutzungsstatistik, App-Sperren und Mitteilungen holt die gemeinsame Netzrunde (Netztakt, im Minutentakt „puls“)
+        // Mitteilungen anzeigen: eigener Dienst (Systembenachrichtigung, sonst Fenster über allen Apps)
         // ab Android 13 einmal nach Benachrichtigungen fragen – ohne Erlaubnis bleibt das Fenster als Rückfall
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             && !getSharedPreferences("mitteilungen", MODE_PRIVATE).getBoolean("gefragt", false)) {
@@ -468,8 +464,6 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4801)
         }
         de.oejendorferdamm.dammlauncher.mitteilung.MitteilungDienst.starten(applicationContext)
-        // App-Sperren der Schule: gleich nach dem Start, dann stündlich
-        if (de.oejendorferdamm.dammlauncher.sperre.AppSperren.faellig(this)) netz.execute { de.oejendorferdamm.dammlauncher.sperre.AppSperren.abrufen(applicationContext) }
         leistenSperren()
         if (k.elemente.any { it is Element.Widget && it.provider == Element.ABWESEND } && System.currentTimeMillis() - Geraet.abwesendGeladen > 5 * 60_000L) {
             Geraet.abwesendGeladen = System.currentTimeMillis() // auch bei Fehler nicht gleich wieder

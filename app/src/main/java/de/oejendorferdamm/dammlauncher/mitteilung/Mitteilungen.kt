@@ -73,21 +73,17 @@ object Mitteilungen {
 
     // ------------------------------------------------------------ Schul-Nextcloud
 
-    @Volatile private var letzterAbruf = 0L
-    private const val ABSTAND = 2 * 60_000L
-
-    @Synchronized
-    fun faellig(): Boolean {
-        val jetzt = System.currentTimeMillis()
-        if (jetzt - letzterAbruf < ABSTAND) return false
-        letzterAbruf = jetzt
-        return true
-    }
+    /** Schnellmodus aus dem Dashboard: „schnell“: [{"ziel": "alle" | "haus:…" | "board:…", "bis": ms}] – spätestes passendes Ende, 0 = keiner */
+    fun schnellBis(t: String, haus: String, ordner: Set<String>): Long = try {
+        val a = JSONObject(t).optJSONArray("schnell") ?: JSONArray()
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .filter { o -> passt(Mitteilung("s", "", "x", 0, 1, listOf(o.optString("ziel")), false, ""), haus, ordner) }
+            .maxOfOrNull { it.optLong("bis") } ?: 0L
+    } catch (_: Exception) { 0L }
 
     /** meldungen.json holen (mit ETag – unverändert kostet kaum etwas). true = Liste hat sich geändert. Wirft nie. */
     fun abrufen(c: Context): Boolean {
         init(c)
-        letzterAbruf = System.currentTimeMillis()
         val z = SchulZugang.lese(c) ?: run { meldung = "Keine Schul-Nextcloud (DammTable fehlt)."; return false }
         // So heißt dieses Board in der Statistik – genau das wählt das Dashboard als Ziel
         val o = StatistikServer.schulOrdner(z).removePrefix(StatistikServer.SCHUL_WURZEL + "/")
@@ -102,7 +98,8 @@ object Mitteilungen {
                     val t = String(a.daten, Charsets.UTF_8)
                     if (ausJson(t) == null) { meldung = "meldungen.json ist kaputt."; false } else setze(t, a.etag)
                 }
-            }.also { meldung = "Mitteilungen geprüft ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMAN).format(java.util.Date())} (${liste().size} in der Datei)." }
+            }.also { de.oejendorferdamm.dammlauncher.abgleich.Netztakt.schnell(schnellBis(p.getString("roh", "") ?: "", haus, ordner)) }
+                .also { meldung = "Mitteilungen geprüft ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMAN).format(java.util.Date())} (${liste().size} in der Datei)." }
         } catch (e: Exception) {
             meldung = "Mitteilungen abrufen fehlgeschlagen: ${e.message}"
             false
@@ -117,7 +114,6 @@ object Mitteilungen {
             .put("html", if (wichtig) "<b>Bitte</b> beim Alarm ruhig zum <font color=\"#e01e3c\">Sammelplatz Schulhof</font> gehen." else "<h2>Treffen um 9:00 auf dem Sportplatz</h2><p>Bitte <b>Sportzeug</b> und <font color=\"#1e6fd9\">Trinkflasche</font> mitnehmen.</p><ul><li>Haus 1 und 2: Staffellauf</li><li>Haus 3 und 4: Weitsprung</li></ul>")
             .put("von", jetzt - 1000).put("bis", jetzt + sekunden * 1000L).put("ziele", JSONArray().put("alle")).put("wichtig", wichtig).put("autor", "Schulleitung").put("art", if (fenster) "fenster" else "benachrichtigung")
         setze(org.json.JSONObject().put("format", 1).put("meldungen", JSONArray().put(m)).toString(), null)
-        letzterAbruf = jetzt // nicht gleich von der (leeren) Nextcloud überschreiben lassen
     }
 
     private fun setze(roh: String, etag: String?): Boolean {
