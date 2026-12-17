@@ -338,7 +338,7 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
             // Lärm auswerten
             if (mitMikrofon && !mikroFehler && anzahl < ziel) {
                 when {
-                    pegel >= grenzeRot -> { laut += sek; if (laut > 1.5f && haiPause <= 0f) haiKommt() }
+                    pegel >= grenzeRot -> { laut += sek; ruhe = 0f; if (laut > 1.5f && haiPause <= 0f) haiKommt() }   // Rot: Balken fängt von vorne an
                     pegel >= grenzeGelb -> { laut = max(0f, laut - sek) }
                     else -> { laut = max(0f, laut - sek * 2); ruhe += sek; if (ruhe >= naechsterTakt()) fischDazu() }
                 }
@@ -709,16 +709,22 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
             stufe == 1 -> "Etwas leiser, bitte …"
             else -> "Schön leise – gleich kommt ein Fisch."
         }
+        // Immer gleich breiter, halb durchsichtiger Balken (wie Obst- und Pausen-Band): füllt sich von links bis zum nächsten Fisch,
+        // gelb = zu laut (hält an), rot = viel zu laut (ganzer Balken rot, fängt von vorne an)
         schrift.textSize = 34 * s
-        val tb = schrift.measureText(text) + 80 * s
-        val ty = h - 70 * s
-        p.color = 0xEEFFFFFF.toInt(); oval.set(w / 2 - tb / 2, ty - 50 * s, w / 2 + tb / 2, ty + 22 * s); c.drawRoundRect(oval, 36 * s, 36 * s, p)
-        schrift.color = 0xFF1F2937.toInt(); c.drawText(text, w / 2, ty - 2 * s, schrift)
-        // Fortschritt zum nächsten Fisch
-        if (mitMikrofon && !mikroFehler && anzahl < ziel && hai == null) {
-            p.color = 0xFF22C55E.toInt(); val breite = (tb - 80 * s) * (ruhe / naechsterTakt()).coerceIn(0f, 1f)
-            oval.set(w / 2 - tb / 2 + 40 * s, ty + 10 * s, w / 2 - tb / 2 + 40 * s + breite, ty + 16 * s); c.drawRoundRect(oval, 3 * s, 3 * s, p)
+        val bb = min(w * 0.6f, 1100 * s); val bl = w / 2 - bb / 2; val ty = h - 70 * s
+        val rot = stufe == 2 || hai != null
+        p.color = if (rot) 0xB3EF4444.toInt() else 0x991F2937.toInt()
+        oval.set(bl, ty - 50 * s, bl + bb, ty + 22 * s); c.drawRoundRect(oval, 36 * s, 36 * s, p)
+        val anteil = when { anzahl >= ziel -> 1f; rot || !mitMikrofon || mikroFehler -> 0f; else -> (ruhe / naechsterTakt()).coerceIn(0f, 1f) }
+        if (anteil > 0f) {
+            p.color = if (anzahl >= ziel) 0xCCFFD34D.toInt() else if (stufe == 1) 0xCCFACC15.toInt() else 0xCC22C55E.toInt()
+            c.save(); c.clipRect(bl, ty - 50 * s, bl + bb * anteil, ty + 22 * s); c.drawRoundRect(oval, 36 * s, 36 * s, p); c.restore()
         }
+        schrift.color = Color.WHITE
+        if (!spar) schrift.setShadowLayer(6 * s, 0f, 2 * s, 0x99000000.toInt())
+        c.drawText(text, w / 2, ty - 2 * s, schrift)
+        schrift.clearShadowLayer()
 
         // Knöpfe: rechts Schließen, Neu, Pause – links „+ Fisch“ und „Hai“ (von Hand, auch ohne Mikrofon)
         val r = 44 * s
