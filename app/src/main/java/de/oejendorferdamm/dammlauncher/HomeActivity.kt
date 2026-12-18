@@ -268,6 +268,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         }
         // Läuft er 30 Sekunden stabil, ist die Absturzschleife vorbei
         haupt.postDelayed({ Geraet.vergissAbstuerze() }, 30_000)
+        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) haupt.postDelayed({ gluecksradStarten() }, 600)   // Fußball im DammTable-Widget angetippt
         // Nutzungs-Statistik: Bildschirm an/aus mitbekommen, jede Minute ein Lebenszeichen (auch wenn eine App vorn ist)
         try {
             registerReceiver(bildschirmEmpfaenger, android.content.IntentFilter().apply {
@@ -546,6 +547,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         panelZu()
         // Randgeste aus einer anderen App: „Alle Apps“ gleich öffnen
         if (intent?.getStringExtra(EXTRA_GESTE) == Gesten.APPS) haupt.post { oeffneUebersicht() }
+        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) haupt.post { gluecksradStarten() }
     }
 
     @Deprecated("Zurück-Taste")
@@ -554,6 +556,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             sperre != null -> Unit // gesperrt: nur das Update hilft
             fenster.isNotEmpty() -> fenster.last().schliessen()
             aquarium != null -> aquariumBeenden()
+            gluecksrad != null -> gluecksradBeenden()
             ruhe != null -> Unit // Feierabend: nur „Entsperren“ hilft
             uebersicht != null -> uebersichtZu()
             panel != null -> if (panel?.zurueck() != true) panelZu()
@@ -2387,6 +2390,21 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
     }
     private var aquariumGefragt = false
 
+    private var gluecksrad: de.oejendorferdamm.dammlauncher.ui.GluecksradAnsicht? = null
+    override fun gluecksradStarten() {
+        if (gluecksrad != null || sperre != null) return
+        panelZu()
+        val g = de.oejendorferdamm.dammlauncher.ui.GluecksradAnsicht(this) { gluecksradBeenden() }.apply { elevation = 36f.vp }
+        gluecksrad = g
+        wurzel.addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    private fun gluecksradBeenden() {
+        gluecksrad?.let { wurzel.removeView(it) }
+        gluecksrad = null
+        if (aquarium == null) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -2516,6 +2534,8 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
 
     companion object {
         const val EXTRA_GESTE = "geste"
+        /** Von DammTable (Fußball im Widget „Tages-Symbole“): Glücksrad im Vollbild */
+        const val EXTRA_GLUECKSRAD = "gluecksrad"
         /** Knöpfe der Kachel „Schnelleinstellungen“ (Reihenfolge = Index in schnellAktion). */
         val SCHNELL_KNOEPFE = listOf("🔊" to "Lautstärke", "☀" to "Helligkeit", "📶" to "WLAN", "▬" to "Abdecken", "♻" to "Aufräumen", "🌙" to "Schoner")
         private const val WARTUNG_MS = 15 * 60_000L

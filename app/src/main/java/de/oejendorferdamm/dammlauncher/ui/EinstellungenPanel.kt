@@ -75,6 +75,7 @@ interface PanelAktionen {
     fun geburtstag(an: Boolean)
     fun geburtstagVideoWaehlen()
     fun aquariumStarten()
+    fun gluecksradStarten()
 }
 
 /**
@@ -272,6 +273,7 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             "Video: " + (if (de.oejendorferdamm.dammlauncher.geburtstag.Geburtstag.vorhanden(c)) "vorhanden" else "noch keins – „geburtstag.mp4“ in den Schul-Ordner (DammLauncher oder DammBoard) legen oder hier wählen") + ".", 21, Farben.TEXT2), 6)
         knoepfe(knopf(c, "Geburtstagsvideo wählen …") { a.geburtstagVideoWaehlen() })
         teilAquarium()
+        teilGluecksrad()
         add(schalter(c, "Band „CTOUCH-Modus“ oben links (unter Android 10 immer)", k.ctouchBand) { an -> aendere { it.copy(ctouchBand = an) } }, 12)
         add(text(c, "Ein schmales schräges Band über der Ecke zeigt: Das ist ein älteres CTOUCH-Board mit der neuen Oberfläche. " +
             "Es lässt sich nicht antippen, alles darunter bleibt bedienbar. Gilt nur für dieses Board – die Schul-Vorlage stellt es nicht um.", 21, Farben.TEXT2), 6)
@@ -710,6 +712,21 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         if (e.dauer(c) == 0) add(regler(c, "Ruhe je Fisch", 5..120, e.takt(c), 5, " s") { e.setzeTakt(c, it) })
         add(regler(c, "Strenge (1 = verzeiht viel, 10 = sehr streng)", 1..10, e.strenge(c)) { e.setzeStrenge(c, it) })
         knoepfe(knopf(c, "Aquarium starten", haupt = true) { a.aquariumStarten() })
+    }
+
+    private fun teilGluecksrad() {
+        val e = GluecksradAnsicht.Einstellung
+        add(text(c, "⚽ Fußball-Glücksrad", 26, M3.text, fett = true), 22)
+        add(text(c, "Hat die Klasse heute den Fußballplatz, öffnet ein Tipp auf den Ball im DammTable-Widget „Tages-Symbole“ das Glücksrad: " +
+            "antippen, es dreht sich, der gezogene Name erscheint groß mit Luftballons und Fußbällen – nach 10 Sekunden geht es zurück zum Startbildschirm.", 21, Farben.TEXT2), 6)
+        val feld = eingabe(c, "Ein Name pro Zeile (oder mit Komma getrennt)", e.namen(c).joinToString("\n")).apply {
+            setSingleLine(false); minLines = 4; maxLines = 12; gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        add(feld, 10)
+        add(text(c, "${e.namen(c).size} Namen im Rad (höchstens 40).", 20, Farben.TEXT2), 6)
+        knoepfe(knopf(c, "Namen speichern", haupt = true) { e.setzeNamen(c, feld.text.toString()); a.meldung("${e.namen(c).size} Namen gespeichert."); aufbauen() },
+            knopf(c, "Glücksrad starten") { e.setzeNamen(c, feld.text.toString()); a.gluecksradStarten() })
     }
 
     /** Statistik per WebDAV auf einen eigenen Webserver (Bericht .odt + Rohdaten .csv + Zusammenfassung .json) */
