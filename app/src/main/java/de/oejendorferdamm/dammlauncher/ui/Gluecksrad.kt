@@ -33,7 +33,7 @@ import kotlin.random.Random
  * Luftballons steigen und Fußbälle fliegen – nach 10 Sekunden zurück zum Startbildschirm. Im Sparmodus weniger Teilchen.
  */
 @SuppressLint("ViewConstructor")
-class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, private val onEinstellungen: () -> Unit = {}, private val onZu: () -> Unit) : View(context) {
+class GluecksradAnsicht(context: Context, private val maedchenFussball: Boolean = false, private val onEinstellungen: () -> Unit = {}, private val onZu: () -> Unit) : View(context) {
 
     /**
      * Listen (je Board): eine für alle („namen“) oder getrennt nach Jungen und Mädchen; bei Mädchen-Fußball dann nur die Mädchen.
@@ -97,7 +97,7 @@ class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, pri
     }
 
     private val namen = Einstellung.imRad(context, maedchenFussball)
-    private val titel = if (maedchenFussball && Einstellung.getrennt(context)) "⚽ Mädchen-Fußball: Wer bekommt den Ball?" else "⚽ Wer bekommt den Ball?"
+    private val titel = if (maedchenFussball) "⚽ Mädchen-Fußball: Wer bekommt den Ball?" else "⚽ Wer bekommt den Ball?"
     private val spar = Leistung.sparsam
     private val fett = Schriften.von(context, Schrift.FETT, true)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -385,7 +385,7 @@ class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, pri
 
     /** Ausgelostes Kind an DammTable: steht dann heute klein unter dem Fußballplatz im Widget „Tages-Symbole“ */
     private fun melden(name: String) = try {
-        context.sendBroadcast(android.content.Intent("de.oejendorferdamm.dammtable.FUSSBALL_KIND").setPackage("de.oejendorferdamm.dammtable").putExtra("name", name))
+        context.sendBroadcast(android.content.Intent("de.oejendorferdamm.dammtable.FUSSBALL_KIND").setPackage("de.oejendorferdamm.dammtable").putExtra("name", name).putExtra("maedchen", maedchenFussball))
     } catch (_: Exception) {}
 
     private fun knopfZu(c: Canvas, w: Float, s: Float) {
