@@ -33,14 +33,43 @@ import kotlin.random.Random
  * Luftballons steigen und Fußbälle fliegen – nach 10 Sekunden zurück zum Startbildschirm. Im Sparmodus weniger Teilchen.
  */
 @SuppressLint("ViewConstructor")
-class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(context) {
+class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, private val onEinstellungen: () -> Unit = {}, private val onZu: () -> Unit) : View(context) {
 
+    /**
+     * Listen (je Board): eine für alle („namen“) oder getrennt nach Jungen und Mädchen; bei Mädchen-Fußball dann nur die Mädchen.
+     * „nie“: stehen im Rad, werden aber nie gezogen. „immer“: dieses Kind wird jedes Mal gezogen (wenn es im Rad steht).
+     */
     object Einstellung {
         private fun p(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences("gluecksrad", Context.MODE_PRIVATE)
-        /** Namen, einer je Zeile (höchstens 40) */
-        fun namen(c: Context): List<String> = aufteilen(p(c).getString("namen", "") ?: "")
-        fun setzeNamen(c: Context, text: String) = p(c).edit().putString("namen", aufteilen(text).joinToString("\n")).apply()
+        private fun liste(c: Context, k: String) = aufteilen(p(c).getString(k, "") ?: "")
+        private fun setze(c: Context, k: String, text: String) = p(c).edit().putString(k, aufteilen(text).joinToString("\n")).apply()
+        fun getrennt(c: Context) = p(c).getBoolean("getrennt", false)
+        fun setzeGetrennt(c: Context, an: Boolean) = p(c).edit().putBoolean("getrennt", an).apply()
+        /** Eine Liste für alle */
+        fun namen(c: Context): List<String> = liste(c, "namen")
+        fun setzeNamen(c: Context, text: String) = setze(c, "namen", text)
+        fun jungen(c: Context) = liste(c, "jungen")
+        fun setzeJungen(c: Context, text: String) = setze(c, "jungen", text)
+        fun maedchen(c: Context) = liste(c, "maedchen")
+        fun setzeMaedchen(c: Context, text: String) = setze(c, "maedchen", text)
+        fun nie(c: Context) = liste(c, "nie")
+        fun setzeNie(c: Context, text: String) = setze(c, "nie", text)
+        fun immer(c: Context) = (p(c).getString("immer", "") ?: "").trim()
+        fun setzeImmer(c: Context, name: String) = p(c).edit().putString("immer", name.trim().take(30)).apply()
         fun aufteilen(text: String) = text.split('\n', ',', ';').map { it.trim().take(30) }.filter { it.isNotEmpty() }.distinct().take(40)
+
+        /** Namen im Rad: getrennt → bei Mädchen-Fußball nur die Mädchen, sonst Jungen und Mädchen gemischt */
+        fun imRad(c: Context, maedchenFussball: Boolean): List<String> =
+            if (!getrennt(c)) namen(c)
+            else if (maedchenFussball) maedchen(c)
+            else (jungen(c) + maedchen(c)).distinct()
+
+        /** Wer gezogen wird: „immer“ (falls im Rad), sonst zufällig ohne die „nie“-Kinder (sind alle „nie“, dann doch aus allen) */
+        fun ziehe(namen: List<String>, nie: List<String>, immer: String, zufall: Random = Random.Default): Int {
+            namen.indexOfFirst { it.equals(immer, ignoreCase = true) }.takeIf { immer.isNotBlank() && it >= 0 }?.let { return it }
+            val erlaubt = namen.indices.filter { i -> nie.none { it.equals(namen[i], ignoreCase = true) } }.ifEmpty { namen.indices.toList() }
+            return erlaubt[zufall.nextInt(erlaubt.size)]
+        }
     }
 
     companion object {
@@ -67,7 +96,8 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
         fun feldBei(winkel: Float, n: Int): Int = (((-winkel % 360f) + 360f) % 360f / (360f / n)).toInt().coerceIn(0, n - 1)
     }
 
-    private val namen = Einstellung.namen(context)
+    private val namen = Einstellung.imRad(context, maedchenFussball)
+    private val titel = if (maedchenFussball && Einstellung.getrennt(context)) "⚽ Mädchen-Fußball: Wer darf auf den Platz?" else "⚽ Wer darf auf den Platz?"
     private val spar = Leistung.sparsam
     private val fett = Schriften.von(context, Schrift.FETT, true)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -142,7 +172,7 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
             var t = name
             while (schrift.measureText(t) > r * 0.62f && t.length > 3) t = t.dropLast(2) + "…"
             schrift.textAlign = Paint.Align.RIGHT
-            schrift.setShadowLayer(r * 0.015f, 0f, r * 0.006f, 0xAA000000.toInt())
+            schrift.setShadowLayer(r * 0.025f, 0f, r * 0.008f, 0xEE000000.toInt())   // kräftiger Schatten: Namen auf hellen Feldern gut lesbar
             c.drawText(t, m + r * 0.88f, m + groesseText * 0.35f, schrift)
             schrift.clearShadowLayer()
             c.restore()
@@ -241,9 +271,9 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
             schrift.color = Color.WHITE; schrift.textSize = 52 * s
             c.drawText("Noch keine Namen im Glücksrad", cx, cy - 20 * s, schrift)
             schrift.textSize = 32 * s; schrift.color = 0xCCFFFFFF.toInt()
-            c.drawText("Einstellungen → Aussehen → ⚽ Fußball-Glücksrad", cx, cy + 40 * s, schrift)
+            c.drawText("Oben links ⚙ → Namen eintragen", cx, cy + 40 * s, schrift)
             fussball(c, cx, cy - 170 * s, 70 * s, t * 40)
-            knopfZu(c, w, s); postInvalidateOnAnimation(); return
+            knopfZu(c, w, s); knopfEinstellungen(c, s); postInvalidateOnAnimation(); return
         }
 
         // Drehen
@@ -251,7 +281,7 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
         if (drehStart > 0 && gewinner >= 0 && gezeigtSeit == 0L) {
             val f = ((jetzt - drehStart).toFloat() / DREHDAUER).coerceIn(0f, 1f)
             winkel = startWinkel + (zielWinkel - startWinkel) * auslauf(f)
-            if (f >= 1f) { gezeigtSeit = jetzt + 500; feiern() }
+            if (f >= 1f) { gezeigtSeit = jetzt + 500; feiern(); melden(namen[gewinner]) }
         } else if (drehStart == 0L) winkel += dt * 6f   // langsames Warten-Drehen
         val feldJetzt = feldBei(winkel, n)
         if (feldJetzt != zuletztFeld) { if (zuletztFeld >= 0 && drehStart > 0) zeigerSchlag = 1f; zuletztFeld = feldJetzt }
@@ -287,17 +317,17 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
         // Überschrift und Hinweis
         schrift.color = Color.WHITE; schrift.textSize = 56 * s
         if (!spar) schrift.setShadowLayer(10 * s, 0f, 3 * s, 0xAA000000.toInt())
-        c.drawText("⚽ Wer darf auf den Platz?", cx, h * 0.09f, schrift)
+        c.drawText(titel, cx, h * 0.09f, schrift)
         schrift.clearShadowLayer()
         if (drehStart == 0L) {
-            schrift.textSize = 34 * s; schrift.color = (0x00FFFFFF or ((0.55f + 0.45f * sin(t * 3f)) * 255).toInt().shl(24))
+            schrift.textSize = 34 * s; schrift.color = (0x00FFFFFF or ((0.8f + 0.2f * sin(t * 3f)) * 255).toInt().shl(24))
             c.drawText("Antippen zum Drehen", cx, h * 0.96f, schrift)
         }
 
         // Ergebnis: Name springt groß ins Bild
         if (gezeigtSeit in 1..jetzt) {
             val g = (jetzt - gezeigtSeit) / 1000f
-            p.color = (min(0.55f, g * 1.5f) * 255).toInt().shl(24); c.drawRect(0f, 0f, w, h, p)
+            p.color = (min(0.82f, g * 2f) * 255).toInt().shl(24); c.drawRect(0f, 0f, w, h, p)
             if (!spar) {   // Strahlenkranz hinter dem Namen
                 c.save(); c.rotate(g * 20f, cx, h * 0.45f)
                 for (i in 0 until 16) {
@@ -339,8 +369,22 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
             fussball(c, b.x, b.y, b.r, b.dreh)
         }
         knopfZu(c, w, s)
+        knopfEinstellungen(c, s)
         postInvalidateOnAnimation()
     }
+
+    /** Zahnrad oben links: schnell in die Einstellungen des Glücksrads */
+    private fun knopfEinstellungen(c: Canvas, s: Float) {
+        val r = 40 * s; val x = 70 * s; val y = 70 * s
+        p.color = 0x66000000; c.drawCircle(x, y, r, p)
+        schrift.color = Color.WHITE; schrift.textSize = 44 * s; c.drawText("⚙", x, y + 15 * s, schrift)
+        knoepfe["einstellungen"] = RectF(x - r, y - r, x + r, y + r)
+    }
+
+    /** Ausgelostes Kind an DammTable: steht dann heute klein unter dem Fußballplatz im Widget „Tages-Symbole“ */
+    private fun melden(name: String) = try {
+        context.sendBroadcast(android.content.Intent("de.oejendorferdamm.dammtable.FUSSBALL_KIND").setPackage("de.oejendorferdamm.dammtable").putExtra("name", name))
+    } catch (_: Exception) {}
 
     private fun knopfZu(c: Canvas, w: Float, s: Float) {
         val r = 40 * s; val x = w - 70 * s; val y = 70 * s
@@ -353,9 +397,10 @@ class GluecksradAnsicht(context: Context, private val onZu: () -> Unit) : View(c
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         if (knoepfe["zu"]?.contains(e.x, e.y) == true) { onZu(); return true }
+        if (knoepfe["einstellungen"]?.contains(e.x, e.y) == true && (drehStart == 0L || gezeigtSeit > 0)) { onEinstellungen(); return true }
         if (gezeigtSeit > 0) { onZu(); return true }   // nach dem Ziehen: Tippen schließt sofort
         if (drehStart == 0L && namen.isNotEmpty()) {
-            gewinner = Random.nextInt(namen.size)
+            gewinner = Einstellung.ziehe(namen, Einstellung.nie(context), Einstellung.immer(context))
             startWinkel = winkel
             zielWinkel = zielWinkel(winkel, gewinner, namen.size, 5 + Random.nextInt(3), Random.nextFloat() * 2 - 1)
             drehStart = SystemClock.uptimeMillis()

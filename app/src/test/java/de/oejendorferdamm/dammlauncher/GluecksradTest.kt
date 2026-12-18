@@ -18,6 +18,14 @@ class GluecksradTest {
         assertEquals(listOf("Ali", "Mia", "Ben"), GluecksradAnsicht.Einstellung.aufteilen("Ali\n Mia, Ben;\n\nAli"))
     }
 
+    @Test fun nieUndImmer() {
+        val n = listOf("Ali", "Mia", "Ben")
+        repeat(200) { assertTrue(GluecksradAnsicht.Einstellung.ziehe(n, listOf("ali", "Ben"), "") == 1) }
+        assertEquals(2, GluecksradAnsicht.Einstellung.ziehe(n, emptyList(), "ben"))
+        assertEquals(0, GluecksradAnsicht.Einstellung.ziehe(listOf("Ali"), listOf("Ali"), ""))   // alle „nie“ → doch aus allen
+        repeat(50) { assertTrue(GluecksradAnsicht.Einstellung.ziehe(n, emptyList(), "Zoe") in 0..2) }   // „immer“ nicht im Rad → Zufall
+    }
+
     @Test fun auslaufen() {
         assertEquals(0f, GluecksradAnsicht.auslauf(0f), 1e-6f)
         assertEquals(1f, GluecksradAnsicht.auslauf(1f), 1e-6f)

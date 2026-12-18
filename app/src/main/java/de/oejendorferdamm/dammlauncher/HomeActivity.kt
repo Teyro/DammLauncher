@@ -268,7 +268,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         }
         // Läuft er 30 Sekunden stabil, ist die Absturzschleife vorbei
         haupt.postDelayed({ Geraet.vergissAbstuerze() }, 30_000)
-        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) haupt.postDelayed({ gluecksradStarten() }, 600)   // Fußball im DammTable-Widget angetippt
+        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) { val m = intent.getBooleanExtra("maedchen", false); haupt.postDelayed({ gluecksradStarten(m) }, 600) }   // Fußball im DammTable-Widget angetippt
         // Nutzungs-Statistik: Bildschirm an/aus mitbekommen, jede Minute ein Lebenszeichen (auch wenn eine App vorn ist)
         try {
             registerReceiver(bildschirmEmpfaenger, android.content.IntentFilter().apply {
@@ -547,7 +547,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         panelZu()
         // Randgeste aus einer anderen App: „Alle Apps“ gleich öffnen
         if (intent?.getStringExtra(EXTRA_GESTE) == Gesten.APPS) haupt.post { oeffneUebersicht() }
-        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) haupt.post { gluecksradStarten() }
+        if (intent?.getBooleanExtra(EXTRA_GLUECKSRAD, false) == true) { val m = intent.getBooleanExtra("maedchen", false); haupt.post { gluecksradStarten(m) } }
     }
 
     @Deprecated("Zurück-Taste")
@@ -2391,13 +2391,20 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
     private var aquariumGefragt = false
 
     private var gluecksrad: de.oejendorferdamm.dammlauncher.ui.GluecksradAnsicht? = null
-    override fun gluecksradStarten() {
+    override fun gluecksradStarten() = gluecksradStarten(false)
+    private fun gluecksradStarten(maedchen: Boolean) {
         if (gluecksrad != null || sperre != null) return
         panelZu()
-        val g = de.oejendorferdamm.dammlauncher.ui.GluecksradAnsicht(this) { gluecksradBeenden() }.apply { elevation = 36f.vp }
+        val g = de.oejendorferdamm.dammlauncher.ui.GluecksradAnsicht(this, maedchen, onEinstellungen = { gluecksradBeenden(); gluecksradEinstellungen() }) { gluecksradBeenden() }.apply { elevation = 36f.vp }
         gluecksrad = g
         wurzel.addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    /** Zahnrad im Glücksrad: Einstellungen (mit PIN, wie sonst) direkt auf der Seite mit den Namen */
+    private fun gluecksradEinstellungen() {
+        val pin = KonfigSpeicher.konfig.pin
+        val auf = { oeffnePanel(); panel?.oeffneSeite("Aussehen") }
+        if (pin == null || bossAktiv()) auf() else frageGeheim("Einstellungen", "PIN eingeben", "pin", pin, zahl = true, falsch = "Falsche PIN.") { f -> f.schliessen(); auf() }
     }
     private fun gluecksradBeenden() {
         gluecksrad?.let { wurzel.removeView(it) }

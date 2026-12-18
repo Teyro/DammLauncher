@@ -195,6 +195,9 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         return true
     }
 
+    /** Von außen eine Seite öffnen (z. B. Zahnrad im Glücksrad → „Aussehen“) */
+    fun oeffneSeite(titel: String) { seiten.firstOrNull { it.titel == titel }?.let { oeffne(it) } }
+
     private fun oeffne(s: Seite?) {
         seite = s
         aufbauen()
@@ -718,15 +721,33 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
         val e = GluecksradAnsicht.Einstellung
         add(text(c, "⚽ Fußball-Glücksrad", 26, M3.text, fett = true), 22)
         add(text(c, "Hat die Klasse heute den Fußballplatz, öffnet ein Tipp auf den Ball im DammTable-Widget „Tages-Symbole“ das Glücksrad: " +
-            "antippen, es dreht sich, der gezogene Name erscheint groß mit Luftballons und Fußbällen – nach 10 Sekunden geht es zurück zum Startbildschirm.", 21, Farben.TEXT2), 6)
-        val feld = eingabe(c, "Ein Name pro Zeile (oder mit Komma getrennt)", e.namen(c).joinToString("\n")).apply {
-            setSingleLine(false); minLines = 4; maxLines = 12; gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            "antippen, es dreht sich, der gezogene Name erscheint groß mit Luftballons und Fußbällen und steht danach im Widget unter dem Fußballplatz. " +
+            "Nach 10 Sekunden geht es zurück zum Startbildschirm. Oben links im Glücksrad führt ⚙ hierher.", 21, Farben.TEXT2), 6)
+        fun feld(hinweis: String, liste: List<String>, zeilen: Int = 4) = eingabe(c, hinweis, liste.joinToString("\n")).apply {
+            setSingleLine(false); minLines = zeilen; maxLines = 12; gravity = android.view.Gravity.TOP or android.view.Gravity.START
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
         }
-        add(feld, 10)
-        add(text(c, "${e.namen(c).size} Namen im Rad (höchstens 40).", 20, Farben.TEXT2), 6)
-        knoepfe(knopf(c, "Namen speichern", haupt = true) { e.setzeNamen(c, feld.text.toString()); a.meldung("${e.namen(c).size} Namen gespeichert."); aufbauen() },
-            knopf(c, "Glücksrad starten") { e.setzeNamen(c, feld.text.toString()); a.gluecksradStarten() })
+        val getrennt = e.getrennt(c)
+        add(schalter(c, "Getrennt nach Jungen und Mädchen (bei Mädchen-Fußball nur die Mädchen)", getrennt) { an -> e.setzeGetrennt(c, an); aufbauen() }, 10)
+        val felder = ArrayList<Pair<android.widget.EditText, (String) -> Unit>>()
+        if (!getrennt) {
+            add(text(c, "Alle Kinder – ein Name pro Zeile (oder mit Komma):", 21, Farben.TEXT2), 8)
+            feld("z. B. Mia, Ben, Ali …", e.namen(c)).also { add(it, 6); felder += it to { t -> e.setzeNamen(c, t) } }
+        } else {
+            add(text(c, "Jungen:", 21, Farben.TEXT2), 8)
+            feld("ein Name pro Zeile", e.jungen(c)).also { add(it, 6); felder += it to { t -> e.setzeJungen(c, t) } }
+            add(text(c, "Mädchen:", 21, Farben.TEXT2), 8)
+            feld("ein Name pro Zeile", e.maedchen(c)).also { add(it, 6); felder += it to { t -> e.setzeMaedchen(c, t) } }
+        }
+        add(text(c, "Stehen im Rad, werden aber nie gezogen:", 21, Farben.TEXT2), 12)
+        feld("Namen (müssen auch oben stehen)", e.nie(c), 2).also { add(it, 6); felder += it to { t -> e.setzeNie(c, t) } }
+        add(text(c, "Wird jedes Mal gezogen (leer = Zufall):", 21, Farben.TEXT2), 12)
+        val immer = eingabe(c, "ein Name", e.immer(c)); add(immer, 6)
+        val anzahl = if (getrennt) "${e.jungen(c).size} Jungen, ${e.maedchen(c).size} Mädchen" else "${e.namen(c).size} Namen"
+        add(text(c, "$anzahl (höchstens 40 je Liste).", 20, Farben.TEXT2), 6)
+        fun speichern() { felder.forEach { (f, s) -> s(f.text.toString()) }; e.setzeImmer(c, immer.text.toString()) }
+        knoepfe(knopf(c, "Speichern", haupt = true) { speichern(); a.meldung("Glücksrad gespeichert."); aufbauen() },
+            knopf(c, "Glücksrad starten") { speichern(); a.gluecksradStarten() })
     }
 
     /** Statistik per WebDAV auf einen eigenen Webserver (Bericht .odt + Rohdaten .csv + Zusammenfassung .json) */
