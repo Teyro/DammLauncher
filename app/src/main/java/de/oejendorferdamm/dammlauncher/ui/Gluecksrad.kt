@@ -28,7 +28,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Fußball-Glücksrad: Wer darf heute auf den Platz bzw. bekommt den Ball? Vollbild-Rad mit den Namen aus den Einstellungen,
+ * Fußball-Glücksrad: Wer bekommt heute den Ball? Vollbild-Rad mit den Namen aus den Einstellungen,
  * Antippen → es dreht sich (langsam auslaufend, der Zeiger klackert über die Stifte), der gezogene Name springt groß ins Bild,
  * Luftballons steigen und Fußbälle fliegen – nach 10 Sekunden zurück zum Startbildschirm. Im Sparmodus weniger Teilchen.
  */
@@ -97,7 +97,7 @@ class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, pri
     }
 
     private val namen = Einstellung.imRad(context, maedchenFussball)
-    private val titel = if (maedchenFussball && Einstellung.getrennt(context)) "⚽ Mädchen-Fußball: Wer darf auf den Platz?" else "⚽ Wer darf auf den Platz?"
+    private val titel = if (maedchenFussball && Einstellung.getrennt(context)) "⚽ Mädchen-Fußball: Wer bekommt den Ball?" else "⚽ Wer bekommt den Ball?"
     private val spar = Leistung.sparsam
     private val fett = Schriften.von(context, Schrift.FETT, true)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -348,8 +348,10 @@ class GluecksradAnsicht(context: Context, maedchenFussball: Boolean = false, pri
             if (!spar) schrift.setShadowLayer(40 * s, 0f, 0f, 0xFFFDE68A.toInt())
             c.drawText(name, cx, h * 0.45f + schrift.textSize * 0.35f, schrift)
             schrift.shader = null; schrift.clearShadowLayer()
+            val zeile = "darf heute den Ball mit in die Pause nehmen! ⚽"
             schrift.textSize = 48 * s; schrift.color = Color.WHITE
-            c.drawText("darf heute auf den Platz! ⚽", cx, h * 0.45f + 150 * s, schrift)
+            while (schrift.measureText(zeile) > w * 0.9f && schrift.textSize > 20 * s) schrift.textSize *= 0.92f
+            c.drawText(zeile, cx, h * 0.45f + 150 * s, schrift)
             c.restore()
             if (jetzt - gezeigtSeit > ANZEIGE) { onZu(); return }
         }
