@@ -27,6 +27,7 @@ class UpdateTest {
         val b = Update.auswerten(release("v1.1.0", "2026-10-12T11:00:00Z"), jetzt, "1.0.0")!!
         assertTrue(b.gesperrt)
         // gleiche Version, egal wie alt → nichts
+        assertTrue(Update.auswerten(release("v26.12.18.3", "2026-10-17T12:00:00Z"), jetzt, "26.12.18.2")!!.neuer) // zweites Release am selben Tag
         val c = Update.auswerten(release("v1.0.0", "2025-01-01T00:00:00Z"), jetzt, "1.0.0")!!
         assertFalse(c.neuer)
         assertFalse(c.gesperrt)

@@ -137,8 +137,8 @@ object AppSperren {
             dav.ordner(ordner)
             // frischer Stand: so übernehmen alle Boards die Liste, auch wenn sie dort zuletzt selbst etwas geändert haben
             val l = liste().copy(stand = System.currentTimeMillis())
-            setze(l)
             dav.putAtomar("$ordner/$DATEI", alsJson(l).toByteArray(Charsets.UTF_8), "application/json")
+            setze(l) // erst jetzt: nach einem Fehler gälte sonst nur hier der neue Stand
             herkunft = ordner.removePrefix(SchulZugang.WURZEL + "/")
             "Sperren nach „$herkunft“ hochgeladen – die Boards holen sie innerhalb einer Stunde.".also { meldung = it }
         } catch (e: Exception) {

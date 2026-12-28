@@ -505,7 +505,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             if (!leicht() && FotoDesTages.faellig()) unsplashLaden(false) else hintergrund(KonfigSpeicher.konfig)
             if (Geraet.veraltetGemeldet || System.currentTimeMillis() - Geraet.letzterUpdateCheck > 24 * 60 * 60_000L) updatePruefenStill()
             else bereitesUpdateInstallieren()
-        dammAppsPruefen()
+            dammAppsPruefen()
             haupt.postDelayed(this, WARTUNG_MS)
         }
     }

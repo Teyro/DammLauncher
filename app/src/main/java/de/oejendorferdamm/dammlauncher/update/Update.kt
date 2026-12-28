@@ -66,7 +66,7 @@ object Update {
     fun auswerten(json: String, jetzt: Long, installiert: String): Ergebnis? {
         val o = JSONObject(json)
         val version = o.optString("tag_name").removePrefix("v")
-        if (!Regex("\\d+\\.\\d+\\.\\d+").matches(version)) return null
+        if (!Regex("\\d+(\\.\\d+){2,3}").matches(version)) return null
         val veroeffentlicht = iso(o.optString("published_at")) ?: return null
         var url: String? = null
         var groesse = 0L

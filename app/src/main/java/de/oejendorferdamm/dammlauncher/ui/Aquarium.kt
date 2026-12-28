@@ -147,7 +147,7 @@ class AquariumAnsicht(context: Context, private val mitMikrofon: Boolean, privat
                 rec.startRecording()
                 while (hoeren) {
                     val n = rec.read(daten, 0, daten.size)
-                    if (n <= 0) continue
+                    if (n <= 0) { Thread.sleep(200); continue } // Mikrofon weg: nicht mit voller Last im Kreis drehen
                     var summe = 0.0
                     for (i in 0 until n) { val v = daten[i].toDouble(); summe += v * v }
                     val rms = sqrt(summe / n).coerceAtLeast(1.0)

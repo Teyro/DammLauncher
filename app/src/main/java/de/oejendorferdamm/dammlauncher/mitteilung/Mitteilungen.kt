@@ -14,7 +14,7 @@ import org.json.JSONObject
 /**
  * Mitteilungen aus dem DammDashboard: DammLauncher/meldungen.json in der Schul-Nextcloud. Je Mitteilung Zeitraum,
  * Ziele („alle“, „haus:Haus 1“, „board:Haus 1/Board 1a“ = Ordner der Statistik) und Rich-Text (vom Dashboard gesäubert).
- * Das Board schaut alle 2 Minuten nach und zeigt passende Mitteilungen über allem (MitteilungDienst).
+ * Das Board schaut in jeder Netzrunde nach (Netztakt) und zeigt passende Mitteilungen über allem (MitteilungDienst).
  */
 object Mitteilungen {
     /** [fenster] = großes Fenster über allem; sonst Systembenachrichtigung (Standard) – ohne Benachrichtigungen doch das Fenster */

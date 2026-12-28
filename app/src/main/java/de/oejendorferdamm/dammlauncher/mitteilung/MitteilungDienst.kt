@@ -29,7 +29,6 @@ import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * Zeigt Mitteilungen aus dem Dashboard über allem, was gerade läuft (Fenster „über anderen Apps“).
@@ -38,7 +37,6 @@ import java.util.concurrent.Executors
  */
 class MitteilungDienst : Service() {
     private val haupt = Handler(Looper.getMainLooper())
-    private val netz = Executors.newSingleThreadExecutor()
     private var fenster: View? = null
     private var gezeigt: String? = null
     private val wm get() = getSystemService(WindowManager::class.java)
@@ -72,8 +70,7 @@ class MitteilungDienst : Service() {
         haupt.removeCallbacks(takt)
         haupt.removeCallbacks(genau)
         weg()
-        getSystemService(NotificationManager::class.java)?.let { nm -> gemeldet.values.forEach(nm::cancel) }
-        netz.shutdownNow()
+        getSystemService(NotificationManager::class.java)?.let { nm -> gemeldet.values.forEach { nm.cancel(nummer(it)) } }
         laufend = false
         if (dienst === this) dienst = null
         super.onDestroy()
@@ -98,13 +95,13 @@ class MitteilungDienst : Service() {
         nm.createNotificationChannel(NotificationChannel(KANAL_NORMAL, "Mitteilung – normal", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Mitteilungen aus dem DammDashboard" })
     }
 
-    /** Als Benachrichtigung gezeigte Mitteilungen (id → Benachrichtigungs-Nummer) */
-    private val gemeldet = HashMap<String, Int>()
+    /** Als Benachrichtigung gezeigte Mitteilungen, wie gezeigt – im Dashboard geänderte werden so erneuert */
+    private val gemeldet = HashMap<String, Mitteilungen.Mitteilung>()
+    private fun nummer(m: Mitteilungen.Mitteilung) = 1000 + (m.id.hashCode() and 0xFFFF)
 
     private fun melden(m: Mitteilungen.Mitteilung) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         val text = Html.fromHtml(m.html, Html.FROM_HTML_MODE_LEGACY)
-        val nr = 1000 + (m.id.hashCode() and 0xFFFF)
         val b = Notification.Builder(this, if (m.wichtig) KANAL_WICHTIG else KANAL_NORMAL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(m.titel.ifBlank { if (m.wichtig) "Wichtige Mitteilung" else "Mitteilung" })
@@ -115,7 +112,7 @@ class MitteilungDienst : Service() {
             .setOngoing(m.wichtig) // wichtig: nicht wegwischbar, verschwindet am Ende von selbst
             .setTimeoutAfter(maxOf(1_000L, m.bis - System.currentTimeMillis()))
         if (m.wichtig) b.setColor(android.graphics.Color.parseColor("#E01E3C"))
-        try { nm.notify(nr, b.build()); gemeldet[m.id] = nr } catch (_: Exception) { /* dann beim nächsten Takt das Fenster */ }
+        try { nm.notify(nummer(m), b.build()); gemeldet[m.id] = m } catch (_: Exception) { /* dann beim nächsten Takt das Fenster */ }
     }
 
     /** Passende Mitteilungen zeigen (Benachrichtigung, sonst Fenster), beendete wegnehmen */
@@ -124,8 +121,8 @@ class MitteilungDienst : Service() {
         // Benachrichtigungen: neue melden, beendete/gelöschte zurücknehmen
         val nm = getSystemService(NotificationManager::class.java)
         val alsMeldung = alle.filter { !it.fenster && benachrichtigenErlaubt(it.wichtig) }
-        for ((id, nr) in gemeldet.toMap()) if (alsMeldung.none { it.id == id }) { nm?.cancel(nr); gemeldet.remove(id) }
-        alsMeldung.filter { it.id !in gemeldet }.forEach(::melden)
+        for (m in gemeldet.values.toList()) if (alsMeldung.none { it.id == m.id }) { nm?.cancel(nummer(m)); gemeldet.remove(m.id) }
+        alsMeldung.filter { gemeldet[it.id] != it }.forEach(::melden)
         // Fenster: gewünscht oder als Rückfall, wenn Benachrichtigungen nicht gehen
         val l = alle.filter { it.id !in gemeldet }
         val m = l.firstOrNull()
