@@ -311,7 +311,9 @@ sealed class Element {
         const val FREIGABE = "de.oejendorferdamm.dammlauncher/Freigabe"
         /** Schnelleinstellungen: Lautstärke, Helligkeit, WLAN, Abdecken, Aufräumen. */
         const val SCHNELL = "de.oejendorferdamm.dammlauncher/Schnell"
-        val EINGEBAUT = setOf(UHR, UHR_TRANSPARENT, PAUSE, ABWESEND, QR, STUNDE, LAUTSTAERKE, ZUFALL, FREIGABE, SCHNELL)
+        /** „Suchen oder Adresse eingeben“ – öffnet den DammBrowser (statt der Firefox-Suchleiste). */
+        const val INTERNET = "de.oejendorferdamm.dammlauncher/Internet"
+        val EINGEBAUT = setOf(UHR, UHR_TRANSPARENT, PAUSE, ABWESEND, QR, STUNDE, LAUTSTAERKE, ZUFALL, FREIGABE, SCHNELL, INTERNET)
         /** Eingebaute Kacheln, die [Widget.text] benutzen. */
         val MIT_TEXT = setOf(QR, ZUFALL, FREIGABE)
     }

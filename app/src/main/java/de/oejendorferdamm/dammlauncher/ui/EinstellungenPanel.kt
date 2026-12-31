@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import de.oejendorferdamm.dammlauncher.BuildConfig
+import de.oejendorferdamm.dammlauncher.konfig.DammBrowser
 import de.oejendorferdamm.dammlauncher.konfig.Geraet
 import de.oejendorferdamm.dammlauncher.apps.AppKatalog
 import de.oejendorferdamm.dammlauncher.konfig.Grenzen
@@ -65,6 +66,9 @@ interface PanelAktionen {
     fun hilfeErlauben()
     fun statusZugangEinstellen()
     fun tafelnZeigen()
+    fun darfInstallieren(): Boolean
+    fun dammAppInstallieren(app: de.oejendorferdamm.dammlauncher.update.DammUpdates.App)
+    fun startseiteZeigen()
     fun aufraeumenJetzt()
     fun schnellOeffnen()
     fun schulPasswort()
@@ -872,12 +876,10 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             a.meldung("Einen Moment …")
             Thread {
                 val t = u.vorladen(c)
+                val etwasBereit = installieren && u.bereit(c).isNotEmpty()
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    if (installieren && u.bereit(c).isNotEmpty()) {
-                        if (!de.oejendorferdamm.dammlauncher.update.Update.darfInstallieren(c)) {
-                            a.meldung("Bitte DammLauncher erlauben, Apps zu installieren – dann noch einmal tippen.")
-                            runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + c.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        } else {
+                    if (etwasBereit) {
+                        if (a.darfInstallieren()) {
                             u.installieren(c)
                             a.meldung("Damm-Apps werden aktualisiert …")
                         }
@@ -887,8 +889,17 @@ class EinstellungenPanel(private val wurzel: FrameLayout, private val a: PanelAk
             }.start()
         }
         knoepfe(knopf(c, "Jetzt prüfen") { imHintergrund(false) }, knopf(c, "Alle jetzt aktualisieren", haupt = true) { imHintergrund(true) })
+        val browser = u.APPS.filter { it.paket in DammBrowser.PAKETE }
+        val fehlend = browser.filter { u.installiert(c, it.paket) == null }
+        if (fehlend.isNotEmpty()) {
+            abschnitt("DammBrowser")
+            add(text(c, (if (fehlend.size == browser.size) "Der Schul-Browser ist auf diesem Board noch nicht installiert. " else "") +
+                "FF (rund 90 MB) bringt Firefox-Technik mit und passt auch für ältere Boards. WebView (rund 1 MB) braucht ein Board mit aktueller Android-WebView.", 24, Farben.TEXT))
+            fehlend.forEach { app -> knoepfe(knopf(c, "${app.name} laden", haupt = app.paket == DammBrowser.FF) { a.dammAppInstallieren(app) }) }
+        }
+        add(schalter(c, "Firefox und Fennec auf dem Startbildschirm durch den DammBrowser ersetzen", Geraet.firefoxErsetzen) { an -> Geraet.firefoxErsetzen = an; if (an) a.startseiteZeigen() })
         add(text(c,
-            "Der DammLauncher holt die Updates für DammTable, DammBoard, DammZeit, DammZahlen, DammBlitz und DammKeyboard – einmal am Tag, " +
+            "Der DammLauncher holt die Updates für DammTable, DammBoard, DammZeit, DammZahlen, DammBlitz, DammKeyboard und DammBrowser – einmal am Tag, " +
                 "installiert wird in ruhigen Minuten (Pausen, vor 8 und nach 13:30 Uhr), wenn der Startbildschirm unbenutzt vorne ist. " +
                 "Die Apps selbst suchen nicht mehr (lässt sich in jeder App wieder einschalten). Bis Android 11 fragt Android je App einmal „Installieren?“; " +
                 "ab Android 12 geht es ohne Rückfrage, sobald der DammLauncher die App einmal aktualisiert hat. " +

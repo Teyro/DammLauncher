@@ -19,6 +19,7 @@ import de.oejendorferdamm.dammlauncher.abgleich.Status
 import de.oejendorferdamm.dammlauncher.abgleich.WebDav
 import de.oejendorferdamm.dammlauncher.apps.AppKatalog
 import de.oejendorferdamm.dammlauncher.gesten.RandGesten
+import de.oejendorferdamm.dammlauncher.konfig.DammBrowser
 import de.oejendorferdamm.dammlauncher.konfig.Element
 import de.oejendorferdamm.dammlauncher.konfig.Geraet
 import de.oejendorferdamm.dammlauncher.konfig.Grenzen
@@ -31,6 +32,8 @@ import de.oejendorferdamm.dammlauncher.konfig.Zeiten
 import de.oejendorferdamm.dammlauncher.konfig.Zeitraum
 import de.oejendorferdamm.dammlauncher.pflege.Aufraeumen
 import de.oejendorferdamm.dammlauncher.sicherheit.Tresor
+import de.oejendorferdamm.dammlauncher.update.DammUpdates
+import de.oejendorferdamm.dammlauncher.update.Update
 import de.oejendorferdamm.dammlauncher.ui.AppUebersicht
 import de.oejendorferdamm.dammlauncher.ui.Farben
 import de.oejendorferdamm.dammlauncher.ui.eingabe
@@ -829,4 +832,32 @@ private fun HomeActivity.sperreBearbeiten(paket: String, name: String, alt: de.o
             }
         }
     })
+}
+
+// ---------------------------------------------------------------- DammBrowser
+
+/** Kachel „Internet“: DammBrowser öffnen – fehlt er, zum Installieren anbieten. */
+internal fun HomeActivity.internetOeffnen() {
+    val da = DammBrowser.PAKETE.firstOrNull { AppKatalog.istDa(it, DammBrowser.AKTIVITAET) }
+    if (da != null) AppKatalog.starte(ComponentName(da, DammBrowser.AKTIVITAET), null)
+    else meldung("Der DammBrowser fehlt – Einstellungen → Wartung & Updates → „DammBrowser … laden“.")
+}
+
+/** Installieren erlaubt? Sonst dorthin führen, wo man es einmal einschaltet. */
+internal fun HomeActivity.installierenErlaubt(): Boolean {
+    if (Update.darfInstallieren(this)) return true
+    meldung("Bitte DammLauncher erlauben, Apps zu installieren – dann noch einmal tippen.")
+    runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    return false
+}
+
+/** Eine noch fehlende Damm-App laden und installieren (Android fragt einmal nach). */
+internal fun HomeActivity.dammAppHolen(app: DammUpdates.App) {
+    if (!installierenErlaubt()) return
+    meldung("${app.name} wird geladen – das kann etwas dauern …", lang = true)
+    Thread {
+        val fehler = DammUpdates.neu(this, app)
+        if (fehler == null) DammUpdates.installieren(this)
+        runOnUiThread { if (!isDestroyed) meldung(fehler ?: "${app.name} ist geladen – bitte „Installieren“ bestätigen.", lang = true) }
+    }.start()
 }

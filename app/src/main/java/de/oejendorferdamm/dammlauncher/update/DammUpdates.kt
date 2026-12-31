@@ -11,6 +11,9 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import de.oejendorferdamm.dammlauncher.BuildConfig
+import de.oejendorferdamm.dammlauncher.konfig.DammBrowser
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -25,8 +28,9 @@ import java.security.MessageDigest
  * wichtig, weil viele Boards hinter einer Schul-Adresse stehen). DammTable ist dort nicht drin: seine Version steht im
  * öffentlichen version.json, die entschlüsselte Datei gibt DammTable selbst über seinen geschützten Anschluss heraus
  * (der Schlüssel bleibt in DammTable).
- * Sicherheit: nur Apps, die schon installiert sind; die neue Datei muss dasselbe Paket, eine höhere Version und dieselbe
- * Signatur wie die installierte App haben (sonst lehnt sie auch Android ab), bei F-Droid zusätzlich die SHA-256 aus dem Index.
+ * Sicherheit: von selbst nur Apps, die schon installiert sind ([neu] nur auf Knopfdruck); die neue Datei muss dasselbe Paket,
+ * eine höhere Version und dieselbe Signatur wie die installierte App haben – bei einer noch fehlenden App die des DammLaunchers
+ * (alle Damm-Apps haben denselben Schlüssel) –, bei F-Droid zusätzlich die SHA-256 aus dem Index.
  * Installiert wird über den PackageInstaller, eine App nach der anderen. Bis Android 11 fragt Android je App „Installieren?“,
  * ab Android 12 geht es ohne Rückfrage, sobald der DammLauncher die App einmal selbst aktualisiert hat.
  */
@@ -41,6 +45,8 @@ object DammUpdates {
         App("DammZahlen", "de.oejendorferdamm.dammzahlen"),
         App("DammBlitz", "de.oejendorferdamm.dammblitz"),
         App("DammKeyboard", "de.oejendorferdamm.dammkeyboard"),
+        App("DammBrowser FF", DammBrowser.FF),
+        App("DammBrowser WebView", DammBrowser.WEBVIEW),
     )
 
     private const val REPO = "https://teyro.github.io/damm-fdroid/repo/"
@@ -57,10 +63,22 @@ object DammUpdates {
 
     fun installiert(c: Context, paket: String): PackageInfo? = try { c.packageManager.getPackageInfo(paket, 0) } catch (_: Exception) { null }
 
+    private fun index(): JSONObject? = try { JSONObject(text(REPO + "index-v1.json", MAX_INDEX)).optJSONObject("packages") } catch (_: Exception) { null }
+
+    /** Neueste Datei, die auf diesen Prozessor passt – DammBrowser FF hat je Prozessor-Art eine; die beste Art ([abis] vorne) gewinnt */
+    fun passende(dateien: JSONArray?, abis: List<String>): JSONObject? {
+        fun rang(o: JSONObject): Int {
+            val arten = o.optJSONArray("nativecode") ?: return 0
+            return (0 until arten.length()).map { abis.indexOf(arten.optString(it)) }.filter { it >= 0 }.minOrNull() ?: -1
+        }
+        return (0 until (dateien?.length() ?: 0)).mapNotNull { dateien!!.optJSONObject(it) }.filter { rang(it) >= 0 }
+            .sortedWith(compareByDescending<JSONObject> { it.optLong("versionCode") }.thenBy { rang(it) }).firstOrNull()
+    }
+    private val abis get() = Build.SUPPORTED_ABIS.toList()
+
     /** Alle installierten Damm-Apps mit verfügbarer Version (im Hintergrund aufrufen); wirft nie */
     fun pruefen(c: Context): List<Stand> {
-        val index = try { JSONObject(text(REPO + "index-v1.json", MAX_INDEX)).optJSONObject("packages") } catch (_: Exception) { null }
-            ?: return emptyList<Stand>().also { letzteStaende = it; meldung = "Damm-Apps: Update-Verzeichnis nicht erreichbar." }
+        val index = index() ?: return emptyList<Stand>().also { letzteStaende = it; meldung = "Damm-Apps: Update-Verzeichnis nicht erreichbar." }
         val staende = APPS.mapNotNull { app ->
             val info = installiert(c, app.paket) ?: return@mapNotNull null
             val drin = info.versionName ?: ""
@@ -68,7 +86,7 @@ object DammUpdates {
                 val v = try { JSONObject(text(TABLE_VERSION, 64 * 1024)).optString("version") } catch (_: Exception) { "" }
                 Stand(app, drin, v.takeIf { it.isNotBlank() && Update.istNeuer(it, drin) })
             } else {
-                val neueste = index?.optJSONArray(app.paket)?.optJSONObject(0)
+                val neueste = passende(index.optJSONArray(app.paket), abis)
                 val v = neueste?.optString("versionName").orEmpty()
                 if (neueste != null && v.isNotBlank() && Update.istNeuer(v, drin))
                     Stand(app, drin, v, neueste.optString("apkName"), neueste.optString("hash"), neueste.optLong("size"))
@@ -77,6 +95,13 @@ object DammUpdates {
         }
         letzteStaende = staende
         return staende
+    }
+
+    /** Noch nicht installierte App laden (im Hintergrund aufrufen); null = bereit zum Installieren, sonst der Fehler */
+    fun neu(c: Context, app: App): String? = synchronized(ladeSperre) {
+        val index = index() ?: return@synchronized "Update-Verzeichnis nicht erreichbar."
+        val o = passende(index.optJSONArray(app.paket), abis) ?: return@synchronized "${app.name} gibt es für dieses Board nicht."
+        laden(c, Stand(app, "", o.optString("versionName"), o.optString("apkName"), o.optString("hash"), o.optLong("size")))
     }
 
     fun datei(c: Context, paket: String) = File(File(c.cacheDir, "damm").apply { mkdirs() }, "$paket.apk")
@@ -126,25 +151,29 @@ object DammUpdates {
     // ---- Installieren: eine App nach der anderen (InstallErgebnis meldet, dann kommt die nächste)
 
     private val warteschlange = ArrayDeque<String>()
-    @Volatile var laeuft = false; private set
+    @Volatile private var laeuft = false
+    private var begonnen = 0L
 
-    /** Alles Bereite installieren; true, wenn etwas begonnen wurde */
-    @Synchronized
-    fun installieren(c: Context): Boolean {
-        if (laeuft) return true
+    /** Prüfen und Kopieren dauert bei großen Dateien (DammBrowser FF: 90 MB) Sekunden – nie auf dem Haupt-Faden */
+    private val arbeiter = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Alles Bereite installieren */
+    fun installieren(c: Context) = arbeiter.execute {
+        // Android meldet nichts, wenn jemand die Rückfrage mit „Home“ verlässt – nach 10 Minuten gilt sie als erledigt
+        if (laeuft && android.os.SystemClock.elapsedRealtime() - begonnen < 10 * 60_000L) return@execute
         warteschlange.clear()
         warteschlange.addAll(bereit(c))
-        return weiter(c)
+        weiter(c)
     }
 
-    @Synchronized
-    fun weiter(c: Context): Boolean {
+    private fun weiter(c: Context) {
         while (true) {
-            val paket = warteschlange.removeFirstOrNull() ?: run { laeuft = false; return false }
+            val paket = warteschlange.removeFirstOrNull() ?: run { laeuft = false; return }
             try {
-                einspielen(c, paket)
                 laeuft = true
-                return true
+                begonnen = android.os.SystemClock.elapsedRealtime()
+                einspielen(c, paket)
+                return
             } catch (e: Exception) {
                 meldung = "Installation nicht möglich: ${e.message}"
                 datei(c, paket).delete()
@@ -153,7 +182,7 @@ object DammUpdates {
     }
 
     /** Antwort des PackageInstallers zu einer Damm-App: Datei weg, nächste App */
-    fun fertig(c: Context, paket: String, erfolg: Boolean, text: String?) {
+    fun fertig(c: Context, paket: String, erfolg: Boolean, text: String?) = arbeiter.execute {
         datei(c, paket).delete()
         if (!erfolg) meldung = "${APPS.firstOrNull { it.paket == paket }?.name ?: paket}: ${text ?: "nicht installiert"}"
         laeuft = false
@@ -187,14 +216,17 @@ object DammUpdates {
 
     // ---- Hilfen
 
-    /** Gleiches Paket, höhere Version, gleiche Signatur wie die installierte App */
+    /** Gleiches Paket, höhere Version, gleiche Signatur wie die installierte App; fehlt sie noch: die Signatur des DammLaunchers */
     @Suppress("DEPRECATION")
     fun signaturPasst(c: Context, apk: File, paket: String): Boolean = try {
         val pm = c.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val neu = pm.getPackageArchiveInfo(apk.absolutePath, flags)
-        val alt = pm.getPackageInfo(paket, flags)
-        neu != null && neu.packageName == paket && code(neu) > code(alt) && abdruecke(alt).isNotEmpty() && abdruecke(neu) == abdruecke(alt)
+        val alt = try { pm.getPackageInfo(paket, flags) } catch (_: PackageManager.NameNotFoundException) { null }
+        val muster = abdruecke(alt ?: pm.getPackageInfo(c.packageName, flags))
+        neu != null && neu.packageName == paket && (alt == null || code(neu) > code(alt)) && muster.isNotEmpty() &&
+            // Testversionen haben einen anderen Schlüssel als die veröffentlichten Apps
+            (abdruecke(neu) == muster || BuildConfig.DEBUG && alt == null)
     } catch (_: Exception) {
         false
     }

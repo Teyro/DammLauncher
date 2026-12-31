@@ -116,7 +116,7 @@ object StatistikServer {
     }
 
     /** Installierte Damm-Apps mit Version – fürs Dashboard (Seite „Versionen“). Sichtbar über <queries> im Manifest. */
-    val DAMM_APPS = listOf("dammlauncher", "dammboard", "dammtable", "dammzeit", "dammzahlen", "dammblitz", "dammkeyboard", "dammapp").map { "de.oejendorferdamm.$it" }
+    val DAMM_APPS = listOf("dammlauncher", "dammboard", "dammtable", "dammzeit", "dammzahlen", "dammblitz", "dammkeyboard", "dammapp", "dammbrowser", "dammbrowser.webview").map { "de.oejendorferdamm.$it" }
     fun dammApps(c: Context): JSONArray = JSONArray().apply {
         val pm = c.packageManager
         for (paket in DAMM_APPS) {

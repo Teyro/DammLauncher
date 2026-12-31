@@ -46,6 +46,16 @@ class TestEinrichtungActivity : Activity() {
             KonfigSpeicher.init(this)
             KonfigSpeicher.ersetze(Konfig(elemente = listOf(Element.Widget(Element.UHR, "uhr", 0, 0, 3, 2))))
         }
+        // „browser“: Firefox-Symbol, -Suchleiste und Fennec im Ordner – für scripts/browser_test.py
+        if (intent.getBooleanExtra("browser", false)) {
+            KonfigSpeicher.init(this)
+            KonfigSpeicher.ersetze(Konfig(elemente = listOf(
+                Element.Widget(Element.UHR, "uhr", 0, 0, 3, 2),
+                Element.App("org.mozilla.firefox", "org.mozilla.firefox.App", 1, 2),
+                Element.Widget("org.mozilla.firefox/org.mozilla.gecko.search.SearchWidgetProvider", "ffsuche", 3, 0, 3, 1),
+                Ordner("netz", "Netz", listOf(Element.App("org.mozilla.fennec_fdroid", "org.mozilla.fenix.HomeActivity", 0, 0)), 0, 2)
+            )))
+        }
         // „neu15“: die Kacheln und Ordner von 1.5.0 – Pause beginnt in 12 Minuten, Hinweis 3 Tage
         intent.getStringExtra("klasse")?.let { Geraet.klasse = it }
         if (intent.getBooleanExtra("neu15", false)) {

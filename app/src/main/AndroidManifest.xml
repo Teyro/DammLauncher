@@ -40,6 +40,8 @@
         <package android:name="de.oejendorferdamm.dammblitz" />
         <package android:name="de.oejendorferdamm.dammkeyboard" />
         <package android:name="de.oejendorferdamm.dammapp" />
+        <package android:name="de.oejendorferdamm.dammbrowser" />
+        <package android:name="de.oejendorferdamm.dammbrowser.webview" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

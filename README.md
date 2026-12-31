@@ -139,6 +139,10 @@ die GitHub-Releases **dieses** Repositorys. Eine neue Version wird mit Änderung
 Wunsch geladen; vor der Installation wird geprüft, dass die APK mit **demselben Zertifikat** signiert
 ist wie die installierte Version – sonst wird abgebrochen. Geladen wird nur über HTTPS von GitHub.
 
+**DammBrowser:** Er wird wie die übrigen Damm-Apps aktuell gehalten. Fehlt er, lässt er sich unter
+*Wartung & Updates* laden (Firefox- oder WebView-Version, Android fragt einmal nach). Sobald er
+installiert ist, ersetzt er Firefox und Fennec auf dem Startbildschirm; das lässt sich dort abschalten.
+
 **Update-Pflicht aus Sicherheitsgründen:** Ist eine neuere Version schon **länger als 7 Tage**
 veröffentlicht und läuft auf dem Gerät noch die alte, sperrt sich der Launcher mit dem Hinweis
 „Diese Version ist veraltet und wird aus Sicherheitsgründen gesperrt. Bitte aktualisieren.“ und

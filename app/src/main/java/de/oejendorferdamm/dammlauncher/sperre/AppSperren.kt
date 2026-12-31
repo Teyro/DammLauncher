@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import de.oejendorferdamm.dammlauncher.abgleich.SchulZugang
 import de.oejendorferdamm.dammlauncher.abgleich.WebDav
+import de.oejendorferdamm.dammlauncher.konfig.DammBrowser
 import de.oejendorferdamm.dammlauncher.konfig.Zeitraum
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,9 +56,9 @@ object AppSperren {
         })
     } catch (_: Exception) { null }
 
-    /** Regel, die [paket] gerade sperrt (wochentag 1 = Mo) */
+    /** Regel, die [paket] gerade sperrt (wochentag 1 = Mo); Sperren für Firefox gelten auch für seinen Nachfolger DammBrowser */
     fun sperrt(regeln: List<Regel>, paket: String, wochentag: Int, minute: Int): Regel? =
-        regeln.firstOrNull { it.paket == paket && it.gilt(wochentag, minute) }
+        regeln.firstOrNull { (it.paket == paket || paket in DammBrowser.PAKETE && it.paket in DammBrowser.FIREFOX) && it.gilt(wochentag, minute) }
 
     fun wochentag(k: Calendar) = (k.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
 

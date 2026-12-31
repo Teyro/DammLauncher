@@ -86,6 +86,11 @@ object Geraet {
         get() = p.getBoolean("dammAppsAuto", true)
         set(v) = p.edit().putBoolean("dammAppsAuto", v).apply()
 
+    /** Firefox/Fennec auf dem Startbildschirm durch den DammBrowser ersetzen, sobald er installiert ist */
+    var firefoxErsetzen: Boolean
+        get() = p.getBoolean("firefoxErsetzen", true)
+        set(v) = p.edit().putBoolean("firefoxErsetzen", v).apply()
+
     var letzterDammCheck: Long
         get() = p.getLong("dammCheck", 0)
         set(v) = p.edit().putLong("dammCheck", v).apply()

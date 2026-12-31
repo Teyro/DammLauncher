@@ -58,6 +58,7 @@ import de.oejendorferdamm.dammlauncher.apps.EigeneSymbole
 import de.oejendorferdamm.dammlauncher.hintergrund.FotoDesTages
 import de.oejendorferdamm.dammlauncher.gesten.RandGesten
 import de.oejendorferdamm.dammlauncher.konfig.Datei
+import de.oejendorferdamm.dammlauncher.konfig.DammBrowser
 import de.oejendorferdamm.dammlauncher.konfig.Element
 import de.oejendorferdamm.dammlauncher.konfig.Geraet
 import de.oejendorferdamm.dammlauncher.konfig.Konfig
@@ -568,6 +569,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
 
     internal fun zeigen() {
         val k = KonfigSpeicher.konfig
+        if (firefoxAbloesen(k)) return // der geänderte Startbildschirm wird gleich gemeldet und gezeigt
         Thema.clevertouch = k.aussehen == Aussehen.CLEVERTOUCH
         AppKatalog.form = k.symbolForm
         val anbieter = if (sicher) emptySet() else widgets.anbieterNamen()
@@ -592,6 +594,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
                 Element.LAUTSTAERKE -> LautstaerkeKachel(this)
                 Element.ZUFALL -> ZufallKachel(this, { zufallListe(w.kennung) }, { Geraet.gezogen(w.kennung) }, { Geraet.setzeGezogen(w.kennung, it) })
                 Element.FREIGABE -> KnopfKachel(this, "Bildschirm teilen", { listOf("📡" to freigabeName(w.kennung)) }) { freigabeStarten(w.kennung) }
+                Element.INTERNET -> KnopfKachel(this, "Internet", { listOf("🔍" to "Suchen oder Adresse eingeben") }) { internetOeffnen() }
                 Element.SCHNELL -> KnopfKachel(this, "Schnelleinstellungen", { SCHNELL_KNOEPFE }) { schnellAktion(it) }
                 else -> if (sicher) null else widgets.ansicht(this, w)
             }
@@ -832,6 +835,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
             is Element.Widget -> e.provider.substringBefore('/')
             is Ordner -> return
         }
+        de.oejendorferdamm.dammlauncher.update.DammUpdates.APPS.firstOrNull { it.paket == paket && paket in DammBrowser.PAKETE }?.let { b -> mitErlaubnis { dammAppHolen(b) }; return }
         val name = AppNamen.raten(paket)
         val f = neuesFenster("$name fehlt", 900)
         f.add(text(this, "„$name“ ist auf diesem Board nicht installiert. Sobald die App da ist, erscheint sie hier von selbst.", 24, Farben.TEXT2))
@@ -894,6 +898,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
                     Element.ZUFALL -> "Zufall"
                     Element.FREIGABE -> "Bildschirm teilen"
                     Element.SCHNELL -> "Schnelleinstellungen"
+                    Element.INTERNET -> "Internet"
                     else -> "Widget"
                 }, 900)
                 f.add(knopf(this, "Größe ändern", haupt = true) { f.schliessen(); raster.beginneGroesse(e) })
@@ -908,7 +913,7 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
                     }
                     Element.ZUFALL -> f.add(knopf(this, "Namen bzw. Zahlen …") { f.schliessen(); zufallEinrichten(e.kennung) })
                     Element.FREIGABE -> f.add(knopf(this, "Freigabe-App wählen …") { f.schliessen(); freigabeWaehlen(e.kennung) })
-                    Element.LAUTSTAERKE, Element.SCHNELL -> Unit
+                    Element.LAUTSTAERKE, Element.SCHNELL, Element.INTERNET -> Unit
                     else -> f.add(knopf(this, "Inhalt vergrößern …") { f.schliessen(); zoomEinstellen(e) })
                 }
                 val id = Geraet.widgetId(e.kennung)
@@ -1134,6 +1139,19 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
         frageGeheim("PIN", "PIN eingeben", "pin", pin, zahl = true, falsch = "Falsche PIN.") { f ->
             f.schliessen(); weiter()
         }
+    }
+
+    /** Ist der DammBrowser da, übernimmt er die Plätze von Firefox und Fennec – auch nach einer neuen Vorlage. true = Einrichtung geändert */
+    private fun firefoxAbloesen(k: Konfig): Boolean {
+        if (sicher || !Geraet.firefoxErsetzen) return false
+        val paket = DammBrowser.PAKETE.firstOrNull { AppKatalog.istDa(it, DammBrowser.AKTIVITAET) } ?: return false
+        val neu = DammBrowser.ersetzen(k, paket)
+        if (neu == k) return false
+        (k.elemente + k.nichtPlatziert + k.profile.flatMap { it.elemente }).filterIsInstance<Element.Widget>()
+            .filter { it.provider.substringBefore('/') in DammBrowser.FIREFOX }
+            .forEach { w -> widgets.loesche(Geraet.widgetId(w.kennung)); Geraet.setzeWidgetId(w.kennung, 0) }
+        KonfigSpeicher.ersetze(neu) // ohne neuen Zeitstempel: der gehört zur Vorlage
+        return true
     }
 
     private fun paketeGeaendert(entfernt: String?) {
@@ -2350,6 +2368,9 @@ class HomeActivity : Activity(), RasterAktionen, PanelAktionen {
     override fun hilfeErlauben() { if (!de.oejendorferdamm.dammlauncher.gesten.SeitenleisteHilfe.einstellungenOeffnen(this)) meldung("Dieses Board bietet die Bedienungshilfen-Einstellungen nicht an.") }
     override fun statusZugangEinstellen() = statusZugang()
     override fun tafelnZeigen() = tafelUebersicht()
+    override fun darfInstallieren() = installierenErlaubt()
+    override fun dammAppInstallieren(app: de.oejendorferdamm.dammlauncher.update.DammUpdates.App) = dammAppHolen(app)
+    override fun startseiteZeigen() = zeigen()
     override fun nutzung() = nutzungZeigen()
 
     override fun geburtstag(an: Boolean) {

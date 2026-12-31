@@ -606,7 +606,8 @@ class PlatzhalterAnsicht(context: Context, private var e: Element) : View(contex
 object AppNamen {
     private val BEKANNT = mapOf(
         "de.oejendorferdamm.dammboard" to "DammBoard", "de.oejendorferdamm.dammzeit" to "DammZeit",
-        "de.oejendorferdamm.dammtable" to "DammTable", "org.mozilla.firefox" to "Firefox",
+        "de.oejendorferdamm.dammtable" to "DammTable", "de.oejendorferdamm.dammbrowser" to "DammBrowser FF",
+        "de.oejendorferdamm.dammbrowser.webview" to "DammBrowser WebView", "org.mozilla.firefox" to "Firefox",
         "com.spotify.music" to "Spotify", "com.solocode.anton" to "Anton", "com.seewo.easifinder" to "EasiFinder",
         "com.android.chrome" to "Chrome", "com.google.android.youtube" to "YouTube"
     )

@@ -6,6 +6,9 @@ on:
     branches: [pruefung]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   pruefen:
     runs-on: ubuntu-latest
@@ -48,4 +51,20 @@ jobs:
             mkdir -p screenshots
             sh scripts/update_test.sh alt.apk neu.apk
             adb install -r neu.apk
-            python3 scripts/ui_test.py
+            python3 scripts/browser_test.py || touch browser_fehler
+            python3 scripts/ui_test.py || touch ui_fehler
+      - name: Bilder in Zweig pruefung-ergebnis
+        if: always()
+        run: |
+          cp -r screenshots /tmp/e || mkdir -p /tmp/e
+          ls *_fehler 2>/dev/null | tee /tmp/fehler.txt
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          for i in 1 2 3 4 5; do
+            if git fetch -q origin pruefung-ergebnis; then git checkout -qf -B pruefung-ergebnis FETCH_HEAD; else git checkout -qf --orphan pruefung-ergebnis && git rm -rqf . ; fi
+            git clean -fdxq; rm -rf api${{ matrix.api }}; mkdir -p api${{ matrix.api }} && cp -r /tmp/e/. api${{ matrix.api }}/
+            git add -A && git commit -qm "Prüfung API ${{ matrix.api }} ${GITHUB_SHA::7}" || exit 0
+            git push -q origin HEAD:pruefung-ergebnis && break
+            sleep $((RANDOM % 10 + 3))
+          done
+      - name: Ergebnis
+        run: test ! -s /tmp/fehler.txt
